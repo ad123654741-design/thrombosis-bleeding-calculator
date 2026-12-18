@@ -1,0 +1,2952 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>出血與栓塞風險臨床評估計算機 | Thrombosis & Bleeding Risk Calculator</title>
+
+  <!-- Google Fonts: Inter, Noto Sans TC & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#EFF6FF',
+              100: '#DBEAFE',
+              500: '#3B82F6',
+              600: '#2563EB',
+              700: '#1D4ED8',
+            },
+            bleed: {
+              50: '#FFF1F2',
+              100: '#FFE4E6',
+              500: '#F43F5E',
+              600: '#E11D48',
+              700: '#BE123C',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* ==========================================================================
+       1. Core Tokens, Box Model & Anti-Clipping Foundation
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-page: #F4F7FB;
+      --bg-card: #FFFFFF;
+      --border-subtle: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --spotlight-thromb: rgba(37, 99, 235, 0.075);
+      --spotlight-bleed: rgba(225, 29, 72, 0.075);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    html.dark {
+      --bg-page: #0A101F;
+      --bg-card: #111827;
+      --border-subtle: #1E293B;
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --spotlight-thromb: rgba(59, 130, 246, 0.14);
+      --spotlight-bleed: rgba(244, 63, 94, 0.14);
+    }
+
+    html {
+      overflow-x: clip;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-page);
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.06), transparent 36%),
+        radial-gradient(circle at 88% 0%, rgba(225, 29, 72, 0.05), transparent 36%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.065) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.065) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+      color: var(--text-primary);
+      transition: background-color 0.25s ease, color 0.25s ease;
+      overflow-x: clip;
+    }
+
+    html.dark body {
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.12), transparent 38%),
+        radial-gradient(circle at 88% 0%, rgba(225, 29, 72, 0.10), transparent 38%),
+        linear-gradient(to right, rgba(51, 65, 85, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.14) 1px, transparent 1px);
+    }
+
+    /* ==========================================================================
+       2. Mobile Single-Page Zero-Outer-Scroll App Shell (< 1024px)
+       ========================================================================== */
+    @media (max-width: 1023.98px) {
+      html, body {
+        height: 100dvh;
+        max-height: 100dvh;
+        overflow: hidden;
+      }
+
+      #appShell {
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      #workspaceMain {
+        flex: 1 1 0%;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      /* Graceful internal scroll ONLY if a very short screen (<620px) overflows */
+      #mobileStage {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      #mobileStage::-webkit-scrollbar {
+        display: none;
+      }
+    }
+
+    /* Tabular numerals for zero-jitter score transitions */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+      font-family: 'JetBrains Mono', 'Inter', 'Noto Sans TC', monospace;
+    }
+
+    /* Accessible Focus Ring (never clipped because parents avoid tight overflow:hidden) */
+    *:focus-visible {
+      outline: 2px solid #2563EB;
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       3. Tactile Factor Tile & Micro-Interactions
+       ========================================================================== */
+    .factor-card {
+      position: relative;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  border-color 0.18s ease,
+                  background-color 0.18s ease,
+                  box-shadow 0.18s ease;
+    }
+
+    .factor-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(
+        220px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        var(--card-glow, var(--spotlight-thromb)),
+        transparent 72%
+      );
+      transition: opacity 0.22s ease;
+    }
+
+    @media (hover: hover) {
+      .factor-card:hover::after {
+        opacity: 1;
+      }
+      .factor-card:hover {
+        transform: translateY(-1px);
+      }
+    }
+
+    .factor-card:active {
+      transform: scale(0.985);
+    }
+
+    .factor-card.axis-bleed {
+      --card-glow: var(--spotlight-bleed);
+    }
+
+    /* SVG Checkmark Draw */
+    .check-path {
+      stroke-dasharray: 24;
+      stroke-dashoffset: 24;
+      transition: stroke-dashoffset 0.22s cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    .is-checked .check-path {
+      stroke-dashoffset: 0;
+    }
+
+    /* Smart Sync Highlight Pulse (inset box-shadow so it can NEVER be clipped!) */
+    @keyframes syncRingBlue {
+      0% { box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.75), 0 0 0 0 rgba(37, 99, 235, 0.35); }
+      70% { box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.25), 0 0 0 5px rgba(37, 99, 235, 0); }
+      100% { box-shadow: inset 0 0 0 0 rgba(37, 99, 235, 0), 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+    @keyframes syncRingRose {
+      0% { box-shadow: inset 0 0 0 2px rgba(225, 29, 72, 0.75), 0 0 0 0 rgba(225, 29, 72, 0.35); }
+      70% { box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.25), 0 0 0 5px rgba(225, 29, 72, 0); }
+      100% { box-shadow: inset 0 0 0 0 rgba(225, 29, 72, 0), 0 0 0 0 rgba(225, 29, 72, 0); }
+    }
+    .sync-flash-blue { animation: syncRingBlue 0.8s ease-out; }
+    .sync-flash-rose { animation: syncRingRose 0.8s ease-out; }
+
+    /* Gauge Smooth Arc */
+    .gauge-arc {
+      transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.35s ease;
+    }
+
+    /* Segmented Control (border-safe, zero-js-drift pure active state) */
+    .seg-track {
+      display: grid;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 0.75rem;
+      border-width: 1px;
+    }
+
+    .seg-btn {
+      min-width: 0;
+      border-radius: 0.55rem;
+      transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    /* Subtle desktop scrollbar */
+    @media (min-width: 1024px) {
+      ::-webkit-scrollbar { width: 6px; height: 6px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+      ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body class="min-h-dvh selection:bg-blue-500/20 selection:text-blue-700 dark:selection:text-blue-300">
+  <div id="appShell" class="min-h-dvh flex flex-col">
+
+    <!-- ======================================================================
+         UNIFIED HEADER (Ultra-compact 48px on Mobile, Spacious 60px on Desktop)
+         ====================================================================== -->
+    <header class="shrink-0 sticky top-0 z-30 backdrop-blur-md bg-white/90 dark:bg-slate-950/90 border-b border-slate-200/90 dark:border-slate-800/90">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-12 lg:h-[60px] flex items-center justify-between gap-2">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 lg:w-9 lg:h-9 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-rose-600 flex items-center justify-center shadow-sm shadow-blue-600/20 shrink-0">
+            <svg class="w-4 h-4 lg:w-5 lg:h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18m0-18c-3.5 3.5-7 7.2-7 11a7 7 0 0014 0c0-3.8-3.5-7.5-7-11z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-[13px] sm:text-sm lg:text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate leading-tight">
+              <span class="sm:hidden">出血栓塞評估</span>
+              <span class="hidden sm:inline">出血與栓塞風險臨床評估</span>
+            </h1>
+            <p class="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
+              Thrombosis &amp; Bleeding Clinical Suite · 實證指引與藥事決策輔助
+            </p>
+          </div>
+        </div>
+
+        <!-- Global Utility Actions -->
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <!-- CrCl & DOAC Dose Quick Tool -->
+          <button id="btnOpenCrClModal" type="button"
+            class="inline-flex items-center gap-1.5 h-8 lg:h-9 px-2.5 lg:px-3 rounded-xl text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 hover:bg-blue-100/90 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 border border-blue-200/90 dark:border-blue-800/80 transition-colors"
+            title="CrCl 計算與 DOAC 劑量速查">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+            </svg>
+            <span class="hidden sm:inline">CrCl / DOAC 劑量</span>
+            <span class="sm:hidden">劑量</span>
+          </button>
+
+          <!-- History & Presets -->
+          <button id="btnOpenHistoryModal" type="button"
+            class="inline-flex items-center justify-center gap-1.5 h-8 lg:h-9 px-2 lg:px-3 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-200/90 dark:border-slate-700/80 transition-colors"
+            title="評估紀錄與典型案例範本">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span class="hidden md:inline">紀錄/範本</span>
+            <span id="historyCountBadge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-600 text-white tabular-nums">0</span>
+          </button>
+
+          <!-- Reset Current Module -->
+          <button id="btnResetModule" type="button"
+            class="inline-flex items-center justify-center gap-1.5 w-8 h-8 lg:w-auto lg:h-9 lg:px-3 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-200/90 dark:border-slate-700/80 transition-colors"
+            title="重設目前模組選項">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hidden lg:inline">重設</span>
+          </button>
+
+          <!-- References & Disclaimer Info -->
+          <button id="btnOpenInfoModal" type="button"
+            class="inline-flex items-center justify-center w-8 h-8 lg:h-9 lg:w-9 rounded-xl text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-200/90 dark:border-slate-700/80 transition-colors"
+            title="實證文獻與臨床免責聲明" aria-label="實證文獻與臨床免責聲明">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </button>
+
+          <!-- Theme Toggle -->
+          <button id="btnThemeToggle" type="button"
+            class="inline-flex items-center justify-center w-8 h-8 lg:h-9 lg:w-9 rounded-xl text-slate-700 dark:text-amber-300 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-200/90 dark:border-slate-700/80 transition-colors"
+            title="切換日間 / 夜間值班模式" aria-label="切換日間或夜間值班模式">
+            <svg class="w-4 h-4 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <svg class="w-4 h-4 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         UNIFIED 4-MODULE NAVIGATION BAR (Equal Grid - Zero Horizontal Scroll!)
+         ====================================================================== -->
+    <nav class="shrink-0 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-2 lg:pt-4 pb-1.5 lg:pb-2" aria-label="臨床評估模組切換">
+      <div id="mainTabBar" class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800">
+        <button type="button" data-tab="afib" class="main-tab-btn min-w-0 px-1.5 sm:px-3 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
+          <div class="text-[11px] sm:text-xs lg:text-sm font-bold truncate">心房顫動</div>
+          <div class="hidden sm:block text-[10px] lg:text-[11px] opacity-75 truncate">CHA₂DS₂ ＋ DOAC/HAS-BLED</div>
+          <div class="sm:hidden text-[9px] opacity-75 truncate">AFib</div>
+        </button>
+
+        <button type="button" data-tab="inpatient" class="main-tab-btn min-w-0 px-1.5 sm:px-3 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
+          <div class="text-[11px] sm:text-xs lg:text-sm font-bold truncate">住院內科</div>
+          <div class="hidden sm:block text-[10px] lg:text-[11px] opacity-75 truncate">Padua ＋ IMPROVE</div>
+          <div class="sm:hidden text-[9px] opacity-75 truncate">Padua/IMP</div>
+        </button>
+
+        <button type="button" data-tab="caprini" class="main-tab-btn min-w-0 px-1.5 sm:px-3 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
+          <div class="text-[11px] sm:text-xs lg:text-sm font-bold truncate">外科手術</div>
+          <div class="hidden sm:block text-[10px] lg:text-[11px] opacity-75 truncate">Caprini VTE Model</div>
+          <div class="sm:hidden text-[9px] opacity-75 truncate">Caprini</div>
+        </button>
+
+        <button type="button" data-tab="wells" class="main-tab-btn min-w-0 px-1.5 sm:px-3 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
+          <div class="text-[11px] sm:text-xs lg:text-sm font-bold truncate">急性血栓</div>
+          <div class="hidden sm:block text-[10px] lg:text-[11px] opacity-75 truncate">Wells' DVT / PE</div>
+          <div class="sm:hidden text-[9px] opacity-75 truncate">Wells'</div>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ======================================================================
+         MAIN WORKSPACE
+         - Mobile (<1024px): One-Page App Shell (Live Strip + Sub-Tabs + Stage + Dock)
+         - Desktop (>=1024px): 12-Col Split Cockpit (7 Cols Input + 5 Cols Sticky Dashboard)
+         ====================================================================== -->
+    <main id="workspaceMain" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pb-2 lg:py-3 lg:pb-10">
+
+      <!-- ==================== MOBILE ONE-PAGE SHELL (< 1024px) ==================== -->
+      <div id="mobileAppView" class="lg:hidden flex-1 min-h-0 flex flex-col gap-2">
+        <!-- 1. Compact Live Score Strip (Always Visible, Zero Jump) -->
+        <div id="mobileLiveStrip" class="shrink-0"></div>
+
+        <!-- 2. Consistent Sub-View Switcher (Eliminates Vertical Stacking!) -->
+        <div id="mobileSubNav" class="shrink-0"></div>
+
+        <!-- 3. Active One-Page Stage (Compact 2-Col Grid or Full Result Dashboard) -->
+        <div id="mobileStage" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs p-2.5"></div>
+
+        <!-- 4. Fixed Compact Bottom Action Dock -->
+        <div id="mobileBottomDock" class="shrink-0 pt-0.5" style="padding-bottom: max(4px, var(--safe-bottom));"></div>
+      </div>
+
+      <!-- ==================== DESKTOP COCKPIT (>= 1024px) ==================== -->
+      <div class="hidden lg:grid lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Clinical Inputs (7 cols) -->
+        <section id="desktopLeftPanel" class="lg:col-span-7 space-y-5 min-w-0"></section>
+
+        <!-- Right Sticky Clinical Dashboard (5 cols) -->
+        <aside class="lg:col-span-5 sticky top-[76px] space-y-4 min-w-0">
+          <div id="desktopDashboard" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 space-y-4"></div>
+        </aside>
+      </div>
+
+    </main>
+
+    <!-- Desktop Compact Footer Bar (No bloat; full details in Info Modal) -->
+    <footer class="hidden lg:block border-t border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-950/70 backdrop-blur-sm mt-auto">
+      <div class="max-w-7xl mx-auto px-8 py-3.5 flex items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>依據 2023 DOAC Score (Circulation)、2024 ESC / 2023 ACC AFib、CHEST、Padua/IMPROVE 與 Wells' 實證指引建置</span>
+        </div>
+        <button type="button" data-open-modal="info" class="font-semibold text-blue-600 dark:text-blue-400 hover:underline shrink-0">
+          檢視完整文獻與臨床免責聲明 →
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- ========================================================================
+       MODALS: 1. CrCl & DOAC Dose Checker | 2. History & Presets | 3. PERC & D-dimer | 4. Info
+       ======================================================================== -->
+  <div id="modalBackdrop" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modalDialog" class="w-full sm:max-w-xl max-h-[88dvh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl transform translate-y-6 sm:translate-y-0 sm:scale-95 transition-all duration-200 flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <h2 id="modalTitle" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white"></h2>
+        <button id="btnCloseModal" type="button" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 transition-colors" aria-label="關閉視窗">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="modalBody" class="p-4 sm:p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container (bottom-docked on mobile so it never covers tabs) -->
+  <div id="toastContainer" class="fixed bottom-16 left-1/2 -translate-x-1/2 lg:bottom-auto lg:top-20 lg:left-auto lg:right-4 lg:translate-x-0 z-[60] pointer-events-none flex flex-col items-center lg:items-end gap-2 max-w-[90vw]"></div>
+
+  <!-- ========================================================================
+       APPLICATION LOGIC
+       ======================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ----------------------------------------------------------------------
+         1. CLINICAL DATA DEFINITIONS
+         ---------------------------------------------------------------------- */
+      const CHA2DS2_RISK = {
+        0: '0%', 1: '1.3%', 2: '2.2%', 3: '3.2%', 4: '4.0%',
+        5: '6.7%', 6: '9.8%', 7: '9.6%', 8: '6.7%', 9: '15.2%'
+      };
+
+      const HASBLED_RISK = {
+        0: '1.13%', 1: '1.02%', 2: '1.88%', 3: '3.74%', 4: '8.70%'
+      };
+
+      const AFIB_CHADS_ITEMS = [
+        { id: 'c', code: 'C', label: '心臟衰竭 / LVEF≤40%', shortLabel: '心臟衰竭', sub: 'CHF / LV dysfunction', pts: 1 },
+        { id: 'h', code: 'H', label: '高血壓病史', shortLabel: '高血壓', sub: 'Hypertension', pts: 1, syncKey: 'afib_htn' },
+        { id: 'd', code: 'D', label: '糖尿病', shortLabel: '糖尿病', sub: 'Diabetes mellitus', pts: 1, syncKey: 'afib_dm' },
+        { id: 's2', code: 'S₂', label: '中風 / TIA / 血栓史', shortLabel: '中風/TIA史', sub: 'Prior Stroke / TIA / TE', pts: 2, syncKey: 'afib_stroke' },
+        { id: 'v', code: 'V', label: '血管疾病 (MI/PAD)', shortLabel: '血管疾病', sub: 'Prior MI, PAD, Aortic plaque', pts: 1 }
+      ];
+
+      const DOAC_CHECK_ITEMS = [
+        { id: 'underweight', label: '體重過輕 (BMI<18.5)', shortLabel: 'BMI <18.5', sub: 'Underweight', pts: 1 },
+        { id: 'stroke', label: '中風 / TIA / 栓塞史', shortLabel: '中風/TIA史', sub: 'Prior Stroke / TIA', pts: 1, syncKey: 'afib_stroke' },
+        { id: 'dm', label: '糖尿病 (DM)', shortLabel: '糖尿病', sub: 'Diabetes mellitus', pts: 1, syncKey: 'afib_dm' },
+        { id: 'htn', label: '高血壓 (HTN)', shortLabel: '高血壓', sub: 'Hypertension', pts: 1, syncKey: 'afib_htn', modifiable: true },
+        { id: 'nsaid', label: '併用 NSAIDs', shortLabel: '併用 NSAIDs', sub: 'Concomitant NSAID', pts: 1, syncKey: 'afib_drugs', modifiable: true },
+        { id: 'bleed', label: '既往出血病史', shortLabel: '既往出血史', sub: 'Prior major / CRNM bleed', pts: 3, syncKey: 'afib_bleed' },
+        { id: 'liver', label: '肝病 / 肝硬化', shortLabel: '肝病/硬化', sub: 'AST/ALT≥3x 或肝硬化', pts: 2, syncKey: 'afib_liver' }
+      ];
+
+      const DOAC_TIERS = [
+        { id: 'vlow', range: '0–3', min: 0, max: 3, label: '極低風險', en: 'Very Low', rate: '0.6%–1.5%', color: '#10B981', bg: 'bg-emerald-500' },
+        { id: 'low', range: '4–5', min: 4, max: 5, label: '低風險', en: 'Low', rate: '1.4%–2.0%', color: '#22C55E', bg: 'bg-green-500' },
+        { id: 'mod', range: '6–7', min: 6, max: 7, label: '中度風險', en: 'Moderate', rate: '2.1%–3.0%', color: '#D97706', bg: 'bg-amber-500' },
+        { id: 'high', range: '8–9', min: 8, max: 9, label: '高風險', en: 'High', rate: '3.3%–5.4%', color: '#EA580C', bg: 'bg-orange-500' },
+        { id: 'vhigh', range: '10', min: 10, max: 99, label: '極高風險', en: 'Very High', rate: '3.7%–7.7%', color: '#BE123C', bg: 'bg-rose-700' }
+      ];
+
+      const AFIB_HASBLED_ITEMS = [
+        { id: 'h', code: 'H', label: '未控制高血壓 (SBP>160)', shortLabel: 'SBP >160', sub: 'Uncontrolled HTN', pts: 1, syncKey: 'afib_htn', modifiable: true },
+        { id: 'a_renal', code: 'A', label: '腎功能異常 (Cr>2.26)', shortLabel: '腎異常/透析', sub: 'Dialysis / Cr >2.26', pts: 1, syncKey: 'afib_renal' },
+        { id: 'a_liver', code: 'A', label: '肝功能異常 / 肝硬化', shortLabel: '肝異常/硬化', sub: 'Cirrhosis / Bil>2x+Enz>3x', pts: 1, syncKey: 'afib_liver' },
+        { id: 's', code: 'S', label: '中風病史', shortLabel: '中風病史', sub: 'Prior Stroke', pts: 1, syncKey: 'afib_stroke' },
+        { id: 'b', code: 'B', label: '出血病史或貧血傾向', shortLabel: '出血史/貧血', sub: 'Bleeding / Predisposition', pts: 1, syncKey: 'afib_bleed', modifiable: true },
+        { id: 'l', code: 'L', label: 'INR 不穩 (TTR<60%)', shortLabel: 'INR 不穩', sub: 'Labile INR (Warfarin)', pts: 1, modifiable: true },
+        { id: 'e', code: 'E', label: '高齡 (>65 歲)', shortLabel: '年齡 >65歲', sub: 'Elderly >65 yrs', pts: 1, syncKey: 'afib_age' },
+        { id: 'd_meds', code: 'D', label: '併用抗血小板/NSAIDs', shortLabel: '抗板/NSAID', sub: 'Antiplatelet / NSAIDs', pts: 1, syncKey: 'afib_drugs', modifiable: true },
+        { id: 'd_alc', code: 'D', label: '過量飲酒 (≥8單位/週)', shortLabel: '過量飲酒', sub: 'Alcohol ≥8 drinks/wk', pts: 1, modifiable: true }
+      ];
+
+      const PADUA_ITEMS = [
+        { id: 'cancer', label: '活動性癌症', shortLabel: '活動性癌症', sub: '轉移或6個月內化放療', pts: 3, syncKey: 'inp_cancer' },
+        { id: 'prev_vte', label: '既往 VTE 病史', shortLabel: '既往 VTE 史', sub: '不含表淺靜脈血栓', pts: 3 },
+        { id: 'mobility', label: '活動力降低 (臥床≥3天)', shortLabel: '臥床 ≥3 天', sub: 'Reduced mobility', pts: 3 },
+        { id: 'thrombophilia', label: '已知易栓症', shortLabel: '已知易栓症', sub: 'Known thrombophilia', pts: 3 },
+        { id: 'trauma', label: '近期外傷或手術 (≤1月)', shortLabel: '近期外傷/手術', sub: 'Trauma / surgery ≤1 mo', pts: 2 },
+        { id: 'age70', label: '高齡 (≥70 歲)', shortLabel: '年齡 ≥70 歲', sub: 'Elderly ≥70 yrs', pts: 1, syncKey: 'inp_age' },
+        { id: 'hf_rf', label: '心臟或呼吸衰竭', shortLabel: '心/呼吸衰竭', sub: 'Heart / resp failure', pts: 1 },
+        { id: 'mi_stroke', label: '急性 MI 或缺血中風', shortLabel: '急性MI/中風', sub: 'Acute MI / stroke', pts: 1 },
+        { id: 'inf_rheum', label: '急性感染或風濕病', shortLabel: '感染/風濕病', sub: 'Infection / rheumatologic', pts: 1, syncKey: 'inp_rheum' },
+        { id: 'obesity', label: '肥胖 (BMI≥30)', shortLabel: 'BMI ≥30', sub: 'Obesity', pts: 1 },
+        { id: 'hormone', label: '持續荷爾蒙治療', shortLabel: '荷爾蒙治療', sub: 'Hormonal treatment', pts: 1 }
+      ];
+
+      const IMPROVE_ITEMS = [
+        { id: 'ulcer', label: '活動性胃十二指腸潰瘍', shortLabel: '活動性潰瘍', sub: 'Active GI ulcer', pts: 4.5 },
+        { id: 'bleed3m', label: '入院前 3 個月內出血', shortLabel: '3個月內出血', sub: 'Bleeding <3 mo', pts: 4 },
+        { id: 'plt', label: '血小板 <50×10⁹/L', shortLabel: 'PLT <50k', sub: 'Platelet <50,000/μL', pts: 4 },
+        { id: 'liver', label: '肝衰竭 (INR>1.5)', shortLabel: '肝衰竭 INR>1.5', sub: 'Hepatic failure', pts: 2.5 },
+        { id: 'icu', label: '入住 ICU / CCU', shortLabel: '住 ICU/CCU', sub: 'ICU/CCU admission', pts: 2.5 },
+        { id: 'cvc', label: '置放中心靜脈導管', shortLabel: 'CVC 導管', sub: 'Central venous catheter', pts: 2 },
+        { id: 'rheum', label: '風濕性疾病', shortLabel: '風濕性疾病', sub: 'Rheumatic disease', pts: 2, syncKey: 'inp_rheum' },
+        { id: 'cancer', label: '活動性癌症', shortLabel: '活動性癌症', sub: 'Active cancer', pts: 2, syncKey: 'inp_cancer' },
+        { id: 'male', label: '男性', shortLabel: '男性', sub: 'Male sex', pts: 1 }
+      ];
+
+      const CAPRINI_GROUPS = [
+        {
+          pts: 1, title: '輕度危險因子', shortTab: '+1 分',
+          items: [
+            { id: 'c1_minor', label: '小型手術 (<45分)', shortLabel: '小型手術', sub: 'Minor surgery' },
+            { id: 'c1_bmi', label: 'BMI >25 kg/m²', shortLabel: 'BMI >25', sub: '過重/肥胖' },
+            { id: 'c1_swollen', label: '下肢水腫', shortLabel: '下肢水腫', sub: 'Swollen legs' },
+            { id: 'c1_varicose', label: '靜脈曲張', shortLabel: '靜脈曲張', sub: 'Varicose veins' },
+            { id: 'c1_preg', label: '懷孕或產後 (<1月)', shortLabel: '懷孕/產後', sub: 'Pregnancy / postpartum' },
+            { id: 'c1_miscarriage', label: '反覆流產/死產史', shortLabel: '反覆流產史', sub: '≥3 recurrent miscarriages' },
+            { id: 'c1_ocp', label: '口服避孕藥 / HRT', shortLabel: '避孕藥/HRT', sub: 'OCP or HRT' },
+            { id: 'c1_sepsis', label: '敗血症 (<1月)', shortLabel: '敗血症', sub: 'Sepsis <1 mo' },
+            { id: 'c1_lung', label: '嚴重肺病/肺炎 (<1月)', shortLabel: '嚴重肺病/肺炎', sub: 'Serious lung disease' },
+            { id: 'c1_copd', label: '肺功能異常 (COPD)', shortLabel: 'COPD', sub: 'Abnormal PFT' },
+            { id: 'c1_mi', label: '急性心肌梗塞', shortLabel: '急性 MI', sub: 'Acute MI' },
+            { id: 'c1_chf', label: '鬱血性心衰竭 (<1月)', shortLabel: '心衰竭 CHF', sub: 'CHF <1 mo' },
+            { id: 'c1_ibd', label: '發炎性腸道疾病史', shortLabel: 'IBD 病史', sub: 'History of IBD' },
+            { id: 'c1_bed', label: '內科臥床病人', shortLabel: '內科臥床', sub: 'Medical bed rest' }
+          ]
+        },
+        {
+          pts: 2, title: '中度危險因子', shortTab: '+2 分',
+          items: [
+            { id: 'c2_arthro', label: '關節鏡手術', shortLabel: '關節鏡手術', sub: 'Arthroscopic surgery' },
+            { id: 'c2_open', label: '大型開放手術 (>45分)', shortLabel: '大型開放手術', sub: 'Major open >45 min' },
+            { id: 'c2_lap', label: '腹腔鏡手術 (>45分)', shortLabel: '腹腔鏡 >45分', sub: 'Laparoscopic >45 min' },
+            { id: 'c2_malig', label: '惡性腫瘤 (目前/既往)', shortLabel: '惡性腫瘤', sub: 'Malignancy' },
+            { id: 'c2_bed72', label: '臥床 >72 小時', shortLabel: '臥床 >72h', sub: 'Confined to bed >72h' },
+            { id: 'c2_cast', label: '石膏固定 (<1月)', shortLabel: '石膏固定', sub: 'Plaster cast <1 mo' },
+            { id: 'c2_cvc', label: '中心靜脈導管 (CVC)', shortLabel: 'CVC 導管', sub: 'Central venous access' }
+          ]
+        },
+        {
+          pts: 3, title: '高度因子 / 易栓症', shortTab: '+3 分',
+          items: [
+            { id: 'c3_vte', label: 'VTE 個人病史', shortLabel: 'VTE 個人史', sub: 'History of DVT/PE' },
+            { id: 'c3_fam', label: 'VTE 家族史', shortLabel: 'VTE 家族史', sub: 'Family history VTE' },
+            { id: 'c3_fvl', label: 'Factor V Leiden', shortLabel: 'Factor V Leiden', sub: 'Mutation positive' },
+            { id: 'c3_proth', label: 'Prothrombin 20210A', shortLabel: 'PT 20210A 突變', sub: 'Mutation positive' },
+            { id: 'c3_lupus', label: '狼瘡抗凝血因子 (+)', shortLabel: '狼瘡抗凝 (+)', sub: 'Lupus anticoagulant' },
+            { id: 'c3_acl', label: '抗心磷脂抗體升高', shortLabel: '抗心磷脂 Ab', sub: 'Elevated anticardiolipin' },
+            { id: 'c3_homo', label: '高同半胱胺酸血症', shortLabel: '高同半胱胺酸', sub: 'Elevated homocysteine' },
+            { id: 'c3_hit', label: '肝素誘導血小板低下', shortLabel: 'HIT 病史', sub: 'Heparin-induced thrombocytopenia' },
+            { id: 'c3_other', label: '其他先天/後天易栓症', shortLabel: '其他易栓症', sub: 'Other thrombophilia' }
+          ]
+        },
+        {
+          pts: 5, title: '極高度危險因子', shortTab: '+5 分',
+          items: [
+            { id: 'c5_stroke', label: '近期中風 (<1月)', shortLabel: '近期中風', sub: 'Stroke <1 mo' },
+            { id: 'c5_joint', label: '人工關節置換術', shortLabel: '人工關節置換', sub: 'Elective arthroplasty' },
+            { id: 'c5_fx', label: '髖部/骨盆/下肢骨折', shortLabel: '髖/骨盆/腿骨折', sub: 'Hip/pelvis/leg fx <1 mo' },
+            { id: 'c5_sci', label: '急性脊髓損傷 (<1月)', shortLabel: '急性脊髓損傷', sub: 'Acute SCI paralysis' }
+          ]
+        }
+      ];
+
+      const WELLS_DVT_ITEMS = [
+        { id: 'dvt_cancer', label: '活動性癌症 (6月內治療/安寧)', shortLabel: '活動性癌症', sub: 'Active cancer', pts: 1 },
+        { id: 'dvt_paralysis', label: '下肢麻痺/輕癱/石膏固定', shortLabel: '下肢麻痺/石膏', sub: 'Paralysis / cast', pts: 1 },
+        { id: 'dvt_bed', label: '臥床>3天 或 12週內大手術', shortLabel: '臥床/大手術', sub: 'Bedridden >3d / surgery', pts: 1 },
+        { id: 'dvt_tender', label: '深層靜脈分佈處壓痛', shortLabel: '深靜脈壓痛', sub: 'Localized tenderness', pts: 1 },
+        { id: 'dvt_entire', label: '整條下肢腫脹', shortLabel: '整條腿腫脹', sub: 'Entire leg swollen', pts: 1 },
+        { id: 'dvt_calf', label: '小腿圍大於對側 >3 cm', shortLabel: '小腿圍 >3cm', sub: 'Calf swelling >3 cm', pts: 1 },
+        { id: 'dvt_pitting', label: '單側明顯凹陷性水腫', shortLabel: '單側凹陷水腫', sub: 'Pitting edema', pts: 1 },
+        { id: 'dvt_veins', label: '側枝表淺靜脈擴張', shortLabel: '側枝靜脈擴張', sub: 'Collateral veins', pts: 1 },
+        { id: 'dvt_prev', label: '既往確診 DVT 病史', shortLabel: '既往 DVT 史', sub: 'Prior documented DVT', pts: 1 },
+        { id: 'dvt_alt', label: '其他診斷可能性相當/更高', shortLabel: '其他診斷更可能', sub: 'Alternative Dx ≥ likely', pts: -2 }
+      ];
+
+      const WELLS_PE_ITEMS = [
+        { id: 'pe_dvt', label: 'DVT 臨床徵象與症狀', shortLabel: 'DVT 症狀徵象', sub: '下肢腫脹/深靜脈壓痛', pts: 3 },
+        { id: 'pe_likely', label: 'PE 為最可能或相當診斷', shortLabel: 'PE 最可能診斷', sub: 'PE #1 or equally likely', pts: 3 },
+        { id: 'pe_hr', label: '心跳過速 (HR >100 bpm)', shortLabel: 'HR >100 bpm', sub: 'Tachycardia', pts: 1.5 },
+        { id: 'pe_immob', label: '臥床≥3天 或 4週內手術', shortLabel: '臥床/4週手術', sub: 'Immob ≥3d / surg ≤4w', pts: 1.5 },
+        { id: 'pe_prev', label: '既往 PE 或 DVT 病史', shortLabel: '既往 PE/DVT', sub: 'Prior PE or DVT', pts: 1.5 },
+        { id: 'pe_hemo', label: '咳血 (Hemoptysis)', shortLabel: '咳血', sub: 'Hemoptysis', pts: 1 },
+        { id: 'pe_cancer', label: '惡性腫瘤 (6月內治療/安寧)', shortLabel: '惡性腫瘤', sub: 'Active malignancy', pts: 1 }
+      ];
+
+      const PERC_ITEMS = [
+        { id: 'perc_age', label: '年齡 ≥ 50 歲' },
+        { id: 'perc_hr', label: '心跳 ≥ 100 bpm' },
+        { id: 'perc_spo2', label: '血氧 SpO₂ < 95% (Room Air)' },
+        { id: 'perc_leg', label: '單側下肢腫脹' },
+        { id: 'perc_hemo', label: '咳血 (Hemoptysis)' },
+        { id: 'perc_surg', label: '4 週內曾手術或外傷' },
+        { id: 'perc_vte', label: '既往 DVT 或 PE 病史' },
+        { id: 'perc_hormone', label: '正在使用荷爾蒙 (雌激素)' }
+      ];
+
+      /* ----------------------------------------------------------------------
+         2. APPLICATION STATE
+         ---------------------------------------------------------------------- */
+      const state = {
+        activeTab: 'afib',        // 'afib' | 'inpatient' | 'caprini' | 'wells'
+        mobileSubTab: {           // Consistent per-module single-page sub-view on mobile
+          afib: 'thromb',         // 'thromb' | 'bleed' | 'result'
+          inpatient: 'thromb',    // 'thromb' | 'bleed' | 'result'
+          caprini: 'input',       // 'input' | 'result'
+          wells: 'dvt'            // 'dvt' | 'pe' | 'result'
+        },
+        emrLang: 'zh',            // 'zh' | 'en'
+        smartSync: true,
+        syncedBadges: {},
+        activeModal: null,        // null | 'crcl' | 'history' | 'perc' | 'info'
+
+        afib: {
+          bleedTool: 'doac',      // 'doac' | 'hasbled'
+          sex: 'M',
+          age: 'lt65',
+          chads: {},
+          doacAge: 'lt65',
+          doacAgeHint: '',
+          doacCrCl: 'gt60',
+          doacAntiplt: 'none',
+          doac: {},
+          hasbled: {}
+        },
+
+        inpatient: {
+          padua: {},
+          improveAge: 'lt40',
+          improveGfr: 'ge60',
+          improve: {}
+        },
+
+        caprini: {
+          age: 'lt41',
+          checked: {},
+          activeTier: 1,          // 1 | 2 | 3 | 5 (used on mobile zero-scroll tabs & desktop quick jump)
+          collapsed: { 1: false, 2: false, 3: true, 5: false },
+          onlySelected: false,
+          searchQuery: ''
+        },
+
+        wells: {
+          mode: 'dvt',            // 'dvt' | 'pe'
+          dvt: {},
+          pe: {},
+          perc: {},
+          ddimerAge: 68
+        },
+
+        crclTool: {
+          sex: 'M',
+          age: 74,
+          weight: 62,
+          height: 165,
+          scr: 1.35,
+          pgpInhibitor: false
+        },
+
+        history: []
+      };
+
+      /* ----------------------------------------------------------------------
+         3. CALCULATION ENGINES
+         ---------------------------------------------------------------------- */
+      function calcCrClData() {
+        const { sex, age, weight, height, scr, pgpInhibitor } = state.crclTool;
+        const a = Number(age) || 0;
+        const w = Number(weight) || 0;
+        const h = Number(height) || 0;
+        const s = Number(scr) || 0;
+        let crcl = null;
+        if (a > 0 && w > 0 && s > 0) {
+          crcl = ((140 - a) * w) / (72 * s) * (sex === 'F' ? 0.85 : 1);
+          crcl = Math.max(0, crcl);
+        }
+        let bmi = null;
+        if (w > 0 && h > 50) {
+          bmi = w / Math.pow(h / 100, 2);
+        }
+
+        // Compute DOAC dosing suggestions for NVAF
+        const drugs = [];
+        if (crcl !== null) {
+          // 1. Apixaban
+          const apixCriteria = [a >= 80, w <= 60, s >= 1.5].filter(Boolean).length;
+          let apixDose = '5 mg BID', apixStatus = 'standard', apixNote = '標準劑量';
+          if (crcl < 15) {
+            apixDose = '避免使用'; apixStatus = 'avoid'; apixNote = 'CrCl <15 (洗腎依仿單/指引個別評估)';
+          } else if (apixCriteria >= 2) {
+            apixDose = '2.5 mg BID'; apixStatus = 'reduced'; apixNote = `符合 ${apixCriteria}/3 減量條件 (≥80歲 / ≤60kg / SCr≥1.5)`;
+          } else if (apixCriteria === 1) {
+            apixNote = '僅符合 1 項條件，維持 5 mg BID（勿過度減量）';
+          }
+          drugs.push({ name: 'Apixaban', brand: 'Eliquis 艾必克凝', dose: apixDose, status: apixStatus, note: apixNote });
+
+          // 2. Rivaroxaban
+          let rivaDose = '20 mg QD (隨餐)', rivaStatus = 'standard', rivaNote = 'CrCl ≥50 標準劑量 (亞洲可參考 15 mg)';
+          if (crcl < 15) {
+            rivaDose = '避免使用'; rivaStatus = 'avoid'; rivaNote = 'CrCl <15 mL/min 不建議使用';
+          } else if (crcl < 50) {
+            rivaDose = '15 mg QD (隨餐)'; rivaStatus = 'reduced'; rivaNote = 'CrCl 15–49 腎功能減量 (亞洲可參考 10 mg)';
+          }
+          drugs.push({ name: 'Rivaroxaban', brand: 'Xarelto 拜瑞妥', dose: rivaDose, status: rivaStatus, note: rivaNote });
+
+          // 3. Edoxaban
+          let edoxDose = '60 mg QD', edoxStatus = 'standard', edoxNote = '標準劑量';
+          if (crcl < 15) {
+            edoxDose = '禁忌禁用'; edoxStatus = 'avoid'; edoxNote = 'CrCl <15 mL/min 禁用';
+          } else if (crcl > 95) {
+            edoxDose = '避免使用'; edoxStatus = 'warn'; edoxNote = 'CrCl >95 mL/min 缺血中風預防療效下降';
+          } else if (crcl <= 50 || w <= 60 || pgpInhibitor) {
+            const reasons = [];
+            if (crcl <= 50) reasons.push('CrCl 15–50');
+            if (w <= 60) reasons.push('體重 ≤60kg');
+            if (pgpInhibitor) reasons.push('強效 P-gp 抑制劑');
+            edoxDose = '30 mg QD'; edoxStatus = 'reduced'; edoxNote = `減量條件：${reasons.join('、')}`;
+          }
+          drugs.push({ name: 'Edoxaban', brand: 'Lixiana 里先安', dose: edoxDose, status: edoxStatus, note: edoxNote });
+
+          // 4. Dabigatran
+          let dabiDose = '150 mg BID', dabiStatus = 'standard', dabiNote = '標準劑量';
+          if (crcl < 30) {
+            dabiDose = '禁忌禁用'; dabiStatus = 'avoid'; dabiNote = 'CrCl <30 mL/min 禁用';
+          } else if (a >= 80 || pgpInhibitor) {
+            dabiDose = '110 mg BID'; dabiStatus = 'reduced'; dabiNote = a >= 80 ? '年齡 ≥80 歲建議減量' : '併用強效 P-gp / Verapamil 建議減量';
+          } else if (a >= 75 || crcl <= 50) {
+            dabiDose = '110–150 mg BID'; dabiStatus = 'warn'; dabiNote = '75–79歲或 CrCl 30–50 可依出血風險考量 110 mg BID';
+          }
+          drugs.push({ name: 'Dabigatran', brand: 'Pradaxa 普栓達', dose: dabiDose, status: dabiStatus, note: dabiNote });
+        }
+
+        return { crcl, bmi, drugs };
+      }
+
+      function calcAfib() {
+        let chads = 0;
+        const chadsFactors = [];
+        if (state.afib.sex === 'F') { chads += 1; chadsFactors.push('Sc(F)'); }
+        if (state.afib.age === '65_74') { chads += 1; chadsFactors.push('A(65-74)'); }
+        if (state.afib.age === 'ge75') { chads += 2; chadsFactors.push('A₂(≥75)'); }
+        AFIB_CHADS_ITEMS.forEach(item => {
+          if (state.afib.chads[item.id]) {
+            chads += item.pts;
+            chadsFactors.push(item.code);
+          }
+        });
+        const chadsVa = chads - (state.afib.sex === 'F' ? 1 : 0);
+
+        let hasbled = 0;
+        const hasbledFactors = [];
+        const modifiableSet = new Set();
+        AFIB_HASBLED_ITEMS.forEach(item => {
+          if (state.afib.hasbled[item.id]) {
+            hasbled += item.pts;
+            hasbledFactors.push(item.code);
+            if (item.modifiable) modifiableSet.add(item.shortLabel);
+          }
+        });
+
+        let doacRaw = 0;
+        const doacFactors = [];
+        const doacAgeMap = {
+          lt65: [0, ''], '65_69': [2, 'Age 65-69(+2)'], '70_74': [3, 'Age 70-74(+3)'],
+          '75_79': [4, 'Age 75-79(+4)'], ge80: [5, 'Age ≥80(+5)']
+        };
+        const doacCrClMap = { gt60: [0, ''], '30_60': [1, 'CrCl 30-60(+1)'], lt30: [2, 'CrCl <30(+2)'] };
+        const doacAntipltMap = { none: [0, ''], aspirin: [2, 'Aspirin(+2)'], dapt: [3, 'DAPT(+3)'] };
+
+        const [dAgePts, dAgeLbl] = doacAgeMap[state.afib.doacAge];
+        if (dAgePts > 0) { doacRaw += dAgePts; doacFactors.push(dAgeLbl); }
+        const [dCrPts, dCrLbl] = doacCrClMap[state.afib.doacCrCl];
+        if (dCrPts > 0) { doacRaw += dCrPts; doacFactors.push(dCrLbl); }
+        const [dApPts, dApLbl] = doacAntipltMap[state.afib.doacAntiplt];
+        if (dApPts > 0) {
+          doacRaw += dApPts;
+          doacFactors.push(dApLbl);
+          modifiableSet.add(state.afib.doacAntiplt === 'dapt' ? '雙抗血小板(DAPT)' : '併用 Aspirin');
+        }
+
+        DOAC_CHECK_ITEMS.forEach(item => {
+          if (state.afib.doac[item.id]) {
+            doacRaw += item.pts;
+            doacFactors.push(`${item.shortLabel}(+${item.pts})`);
+            if (item.modifiable) modifiableSet.add(item.shortLabel);
+          }
+        });
+
+        const doacCapped = Math.min(doacRaw, 10);
+        const doacTier = DOAC_TIERS.find(t => doacCapped >= t.min && doacCapped <= t.max) || DOAC_TIERS[0];
+
+        // Sex-adjusted OAC recommendation (2023 ACC/AHA & 2024 ESC CHA2DS2-VA concordant!)
+        let oacLevel = 'low', oacTitle = '不建議抗凝血治療', oacClass = 'Class III';
+        let oacDesc = '年化中風風險極低，抗凝血治療之出血風險大於益處，建議定期再評估。';
+        if (chadsVa >= 2) {
+          oacLevel = 'high'; oacTitle = '強烈建議口服抗凝血劑 (OAC)'; oacClass = 'Class I';
+          oacDesc = '優先選用 DOAC (Apixaban / Rivaroxaban / Edoxaban / Dabigatran)；中重度二尖瓣狹窄或機械瓣膜則選 Warfarin。';
+        } else if (chadsVa === 1) {
+          oacLevel = 'mod'; oacTitle = '考慮口服抗凝血劑 (Consider OAC)'; oacClass = 'Class IIa';
+          oacDesc = '與病人共同決策 (SDM)，綜合考量出血風險、個人偏好與其他中風危險因子。';
+        }
+
+        const bleedLevel = hasbled >= 3 ? 'high' : (hasbled === 2 ? 'mod' : 'low');
+        const bleedLevelLabel = hasbled >= 3 ? '高風險' : (hasbled === 2 ? '中風險' : '低風險');
+        const bleedRiskStr = hasbled >= 5 ? '≥12.5%' : HASBLED_RISK[hasbled];
+
+        return {
+          chads, chadsVa, chadsRisk: CHA2DS2_RISK[Math.min(chads, 9)], chadsFactors,
+          oacLevel, oacTitle, oacClass, oacDesc,
+          doacRaw, doacCapped, doacTier, doacFactors,
+          hasbled, hasbledRisk: bleedRiskStr, hasbledFactors,
+          modifiableList: Array.from(modifiableSet),
+          bleedLevel, bleedLevelLabel
+        };
+      }
+
+      function calcInpatient() {
+        let padua = 0;
+        const paduaFactors = [];
+        PADUA_ITEMS.forEach(item => {
+          if (state.inpatient.padua[item.id]) {
+            padua += item.pts;
+            paduaFactors.push(`${item.shortLabel}(+${item.pts})`);
+          }
+        });
+
+        let improve = 0;
+        const improveFactors = [];
+        if (state.inpatient.improveAge === '40_84') { improve += 1.5; improveFactors.push('Age 40-84(+1.5)'); }
+        if (state.inpatient.improveAge === 'ge85') { improve += 3.5; improveFactors.push('Age ≥85(+3.5)'); }
+        if (state.inpatient.improveGfr === '30_59') { improve += 1; improveFactors.push('GFR 30-59(+1)'); }
+        if (state.inpatient.improveGfr === 'lt30') { improve += 2.5; improveFactors.push('GFR <30(+2.5)'); }
+
+        IMPROVE_ITEMS.forEach(item => {
+          if (state.inpatient.improve[item.id]) {
+            improve += item.pts;
+            improveFactors.push(`${item.shortLabel}(+${item.pts})`);
+          }
+        });
+
+        const paduaHigh = padua >= 4;
+        const improveHigh = improve >= 7;
+
+        let matrixTitle = '', matrixDesc = '', matrixColor = 'emerald';
+        if (!paduaHigh) {
+          matrixTitle = '低 VTE 風險：早期下床活動即可';
+          matrixDesc = 'Padua < 4（未預防 VTE ~0.3%）。不建議常規藥物或機械預防，鼓勵早期活動並於病情變化時重評。';
+          matrixColor = 'emerald';
+        } else if (paduaHigh && !improveHigh) {
+          matrixTitle = '高 VTE ＋ 低出血風險：建議藥物預防';
+          matrixDesc = 'Padua ≥ 4 且 IMPROVE < 7。建議使用 LMWH（如 Enoxaparin）、低劑量 UFH 或 Fondaparinux 至活動力恢復或出院。';
+          matrixColor = 'blue';
+        } else {
+          matrixTitle = '高 VTE ＋ 高出血風險：優先機械預防';
+          matrixDesc = 'Padua ≥ 4 且 IMPROVE ≥ 7（大出血風險 ~4.1%）。優先使用 IPC 間歇性氣動加壓或 GCS 彈性襪，待出血風險改善再評估藥物。';
+          matrixColor = 'amber';
+        }
+
+        return { padua, paduaHigh, paduaFactors, improve, improveHigh, improveFactors, matrixTitle, matrixDesc, matrixColor };
+      }
+
+      function calcCaprini() {
+        let score = 0;
+        const factors = [];
+        const ageMap = { lt41: [0, '<41歲'], '41_60': [1, '41-60歲(+1)'], '61_74': [2, '61-74歲(+2)'], ge75: [3, '≥75歲(+3)'] };
+        const [agePts, ageLabel] = ageMap[state.caprini.age];
+        score += agePts;
+        if (agePts > 0) factors.push(ageLabel);
+
+        const tierCounts = { 1: 0, 2: 0, 3: 0, 5: 0 };
+        CAPRINI_GROUPS.forEach(g => {
+          g.items.forEach(item => {
+            if (state.caprini.checked[item.id]) {
+              score += g.pts;
+              tierCounts[g.pts]++;
+              factors.push(`${item.shortLabel}(+${g.pts})`);
+            }
+          });
+        });
+
+        let level = 'low', tier = '極低風險', rate = '<0.5%', rec = '僅需早期下床活動 (Early Ambulation)，無需特定藥物或機械性預防。';
+        if (score >= 5) {
+          level = 'high'; tier = '高風險'; rate = '≥6.0%';
+          rec = '強烈建議藥物預防 (LMWH/LDUH) 合併機械預防 (IPC/GCS)。惡性腫瘤大型腹盆手術建議延長預防至術後 4 週。';
+        } else if (score >= 3) {
+          level = 'mod'; tier = '中風險'; rate = '~3.0%';
+          rec = '建議藥物預防 (LMWH/LDUH) 或機械預防 (IPC)；若出血風險高則優先機械預防。';
+        } else if (score >= 1) {
+          level = 'low'; tier = '低風險'; rate = '~1.5%';
+          rec = '建議機械性預防（特別是 IPC 間歇性氣動加壓），並鼓勵早期下床活動。';
+        }
+
+        return { score, factors, tierCounts, level, tier, rate, rec };
+      }
+
+      function calcWells() {
+        const isDvt = state.wells.mode === 'dvt';
+        const items = isDvt ? WELLS_DVT_ITEMS : WELLS_PE_ITEMS;
+        const bucket = isDvt ? state.wells.dvt : state.wells.pe;
+        let score = 0;
+        const factors = [];
+        items.forEach(item => {
+          if (bucket[item.id]) {
+            score += item.pts;
+            factors.push(`${item.shortLabel}(${item.pts > 0 ? '+' : ''}${item.pts})`);
+          }
+        });
+
+        const percCount = PERC_ITEMS.filter(i => state.wells.perc[i.id]).length;
+        const ddimerAge = Number(state.wells.ddimerAge) || 50;
+        const ddimerCutoff = ddimerAge > 50 ? ddimerAge * 10 : 500;
+
+        if (isDvt) {
+          const twoTier = score >= 2 ? '高度可能 (Likely, ≥2)' : '不太可能 (Unlikely, ≤1)';
+          const threeTier = score >= 3 ? '高風險 (≥3)' : (score >= 1 ? '中風險 (1–2)' : '低風險 (≤0)');
+          const level = score >= 2 ? 'high' : (score >= 1 ? 'mod' : 'low');
+          const workflow = score >= 2
+            ? '建議直接安排下肢壓迫式血管超音波 (CUS)。若超音波陰性但高度懷疑，加測 D-dimer 或 1 週後追蹤。'
+            : '建議先檢驗高敏感度 D-dimer；陰性可安全排除 DVT，陽性再安排壓迫式血管超音波。';
+          return { isDvt, score, factors, twoTier, threeTier, level, workflow, maxGauge: 9, percCount, ddimerCutoff };
+        } else {
+          const twoTier = score > 4 ? '高度可能 (Likely, >4)' : '不太可能 (Unlikely, ≤4)';
+          const threeTier = score > 6 ? '高風險 (>6)' : (score >= 2 ? '中風險 (2–6)' : '低風險 (<2)');
+          const level = score > 4 ? 'high' : (score >= 2 ? 'mod' : 'low');
+          const workflow = score > 4
+            ? '建議直接安排肺動脈電腦斷層血管攝影 (CTPA)；血流動力學不穩或腎禁忌可考慮床邊心超 / V/Q scan 並評估經驗性抗凝。'
+            : (score < 2
+              ? `低臨床機率：可套用 PERC Rule（目前 ${percCount} 項陽性${percCount === 0 ? '，PERC 陰性可排除 PE' : ''}）；否則測 D-dimer（年齡校正閾值 ${ddimerCutoff} μg/L FEU），陽性再排 CTPA。`
+              : `建議先測高敏感度 D-dimer（年齡校正閾值 ${ddimerCutoff} μg/L FEU）；陰性可排除 PE，陽性安排 CTPA。`);
+          return { isDvt, score, factors, twoTier, threeTier, level, workflow, maxGauge: 12.5, percCount, ddimerCutoff };
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         4. SMART CROSS-SYNC ENGINE
+         ---------------------------------------------------------------------- */
+      function triggerSyncFlash(syncId) {
+        state.syncedBadges[syncId] = Date.now();
+        requestAnimationFrame(() => {
+          document.querySelectorAll(`[data-sync-target="${syncId}"]`).forEach(el => {
+            el.classList.remove('sync-flash-blue', 'sync-flash-rose');
+            void el.offsetWidth;
+            el.classList.add(el.classList.contains('axis-bleed') ? 'sync-flash-rose' : 'sync-flash-blue');
+          });
+        });
+      }
+
+      function handleSmartSync(source, key, val) {
+        if (!state.smartSync) return;
+
+        const syncHasbledDrugsFromDoac = () => {
+          const hasDrug = state.afib.doacAntiplt !== 'none' || Boolean(state.afib.doac.nsaid);
+          if (Boolean(state.afib.hasbled.d_meds) !== hasDrug) {
+            state.afib.hasbled.d_meds = hasDrug;
+            triggerSyncFlash('hasbled_d_meds');
+          }
+        };
+
+        if (source === 'afib_chads_age') {
+          const isElderly = val === '65_74' || val === 'ge75';
+          if (Boolean(state.afib.hasbled.e) !== isElderly) {
+            state.afib.hasbled.e = isElderly;
+            triggerSyncFlash('hasbled_e');
+          }
+          if (val === 'lt65') { state.afib.doacAge = 'lt65'; state.afib.doacAgeHint = ''; }
+          else if (val === '65_74' && state.afib.doacAge !== '65_69' && state.afib.doacAge !== '70_74') {
+            state.afib.doacAge = '65_69';
+            state.afib.doacAgeHint = '已同步預選 65–69 歲，若為 70–74 歲可微調';
+          } else if (val === 'ge75' && state.afib.doacAge !== '75_79' && state.afib.doacAge !== 'ge80') {
+            state.afib.doacAge = '75_79';
+            state.afib.doacAgeHint = '已同步預選 75–79 歲，若為 ≥80 歲可微調';
+          }
+          triggerSyncFlash('doac_age');
+        } else if (source === 'afib_doac_age') {
+          state.afib.doacAgeHint = '';
+          const mappedChads = val === 'lt65' ? 'lt65' : ((val === '65_69' || val === '70_74') ? '65_74' : 'ge75');
+          if (state.afib.age !== mappedChads) { state.afib.age = mappedChads; triggerSyncFlash('chads_age'); }
+          const isElderly = val !== 'lt65';
+          if (Boolean(state.afib.hasbled.e) !== isElderly) { state.afib.hasbled.e = isElderly; triggerSyncFlash('hasbled_e'); }
+        } else if (source === 'afib_doac_crcl') {
+          const isRenal = val === 'lt30';
+          if (Boolean(state.afib.hasbled.a_renal) !== isRenal) { state.afib.hasbled.a_renal = isRenal; triggerSyncFlash('hasbled_a_renal'); }
+        } else if (source === 'afib_doac_antiplt') {
+          syncHasbledDrugsFromDoac();
+        } else if (source === 'afib_chads_item') {
+          if (key === 'h') {
+            if (Boolean(state.afib.hasbled.h) !== val) { state.afib.hasbled.h = val; triggerSyncFlash('hasbled_h'); }
+            if (Boolean(state.afib.doac.htn) !== val) { state.afib.doac.htn = val; triggerSyncFlash('doac_htn'); }
+          } else if (key === 'd') {
+            if (Boolean(state.afib.doac.dm) !== val) { state.afib.doac.dm = val; triggerSyncFlash('doac_dm'); }
+          } else if (key === 's2') {
+            if (Boolean(state.afib.hasbled.s) !== val) { state.afib.hasbled.s = val; triggerSyncFlash('hasbled_s'); }
+            if (Boolean(state.afib.doac.stroke) !== val) { state.afib.doac.stroke = val; triggerSyncFlash('doac_stroke'); }
+          }
+        } else if (source === 'afib_doac_item') {
+          if (key === 'htn') {
+            if (Boolean(state.afib.chads.h) !== val) { state.afib.chads.h = val; triggerSyncFlash('chads_h'); }
+            if (Boolean(state.afib.hasbled.h) !== val) { state.afib.hasbled.h = val; triggerSyncFlash('hasbled_h'); }
+          } else if (key === 'dm') {
+            if (Boolean(state.afib.chads.d) !== val) { state.afib.chads.d = val; triggerSyncFlash('chads_d'); }
+          } else if (key === 'stroke') {
+            if (Boolean(state.afib.chads.s2) !== val) { state.afib.chads.s2 = val; triggerSyncFlash('chads_s2'); }
+            if (Boolean(state.afib.hasbled.s) !== val) { state.afib.hasbled.s = val; triggerSyncFlash('hasbled_s'); }
+          } else if (key === 'bleed') {
+            if (Boolean(state.afib.hasbled.b) !== val) { state.afib.hasbled.b = val; triggerSyncFlash('hasbled_b'); }
+          } else if (key === 'liver') {
+            if (Boolean(state.afib.hasbled.a_liver) !== val) { state.afib.hasbled.a_liver = val; triggerSyncFlash('hasbled_a_liver'); }
+          } else if (key === 'nsaid') {
+            syncHasbledDrugsFromDoac();
+          }
+        } else if (source === 'afib_hasbled_item') {
+          if (key === 'h') {
+            if (Boolean(state.afib.chads.h) !== val) { state.afib.chads.h = val; triggerSyncFlash('chads_h'); }
+            if (Boolean(state.afib.doac.htn) !== val) { state.afib.doac.htn = val; triggerSyncFlash('doac_htn'); }
+          } else if (key === 's') {
+            if (Boolean(state.afib.chads.s2) !== val) { state.afib.chads.s2 = val; triggerSyncFlash('chads_s2'); }
+            if (Boolean(state.afib.doac.stroke) !== val) { state.afib.doac.stroke = val; triggerSyncFlash('doac_stroke'); }
+          } else if (key === 'b') {
+            if (Boolean(state.afib.doac.bleed) !== val) { state.afib.doac.bleed = val; triggerSyncFlash('doac_bleed'); }
+          } else if (key === 'a_liver') {
+            if (Boolean(state.afib.doac.liver) !== val) { state.afib.doac.liver = val; triggerSyncFlash('doac_liver'); }
+          } else if (key === 'a_renal') {
+            if (val && state.afib.doacCrCl !== 'lt30') { state.afib.doacCrCl = 'lt30'; triggerSyncFlash('doac_crcl'); }
+            else if (!val && state.afib.doacCrCl === 'lt30') { state.afib.doacCrCl = 'gt60'; triggerSyncFlash('doac_crcl'); }
+          } else if (key === 'd_meds') {
+            if (!val) { state.afib.doacAntiplt = 'none'; state.afib.doac.nsaid = false; triggerSyncFlash('doac_nsaid'); }
+            else if (state.afib.doacAntiplt === 'none' && !state.afib.doac.nsaid) { state.afib.doac.nsaid = true; triggerSyncFlash('doac_nsaid'); }
+          } else if (key === 'e') {
+            if (val && state.afib.age === 'lt65') {
+              state.afib.age = '65_74'; state.afib.doacAge = '65_69';
+              state.afib.doacAgeHint = '已由 HAS-BLED 同步預選 65–69 歲，可依實際年齡細調';
+              triggerSyncFlash('chads_age'); triggerSyncFlash('doac_age');
+            } else if (!val && state.afib.age !== 'lt65') {
+              state.afib.age = 'lt65'; state.afib.doacAge = 'lt65'; state.afib.doacAgeHint = '';
+              triggerSyncFlash('chads_age'); triggerSyncFlash('doac_age');
+            }
+          }
+        } else if (source === 'padua_item') {
+          if (key === 'cancer' && Boolean(state.inpatient.improve.cancer) !== val) {
+            state.inpatient.improve.cancer = val; triggerSyncFlash('improve_cancer');
+          } else if (key === 'inf_rheum' && Boolean(state.inpatient.improve.rheum) !== val) {
+            state.inpatient.improve.rheum = val; triggerSyncFlash('improve_rheum');
+          } else if (key === 'age70') {
+            if (val && state.inpatient.improveAge === 'lt40') {
+              state.inpatient.improveAge = '40_84'; triggerSyncFlash('improve_age');
+            } else if (!val && state.inpatient.improveAge === 'ge85') {
+              state.inpatient.improveAge = '40_84'; triggerSyncFlash('improve_age');
+            }
+          }
+        } else if (source === 'improve_item') {
+          if (key === 'cancer' && Boolean(state.inpatient.padua.cancer) !== val) {
+            state.inpatient.padua.cancer = val; triggerSyncFlash('padua_cancer');
+          } else if (key === 'rheum' && Boolean(state.inpatient.padua.inf_rheum) !== val) {
+            state.inpatient.padua.inf_rheum = val; triggerSyncFlash('padua_inf_rheum');
+          }
+        } else if (source === 'improve_age') {
+          if (val === 'ge85' && !state.inpatient.padua.age70) {
+            state.inpatient.padua.age70 = true; triggerSyncFlash('padua_age70');
+          } else if (val === 'lt40' && state.inpatient.padua.age70) {
+            state.inpatient.padua.age70 = false; triggerSyncFlash('padua_age70');
+          }
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         5. SHARED UI COMPONENT BUILDERS (Anti-Clipping & Design Consistency)
+         ---------------------------------------------------------------------- */
+      function getRiskColorHex(level) {
+        if (level === 'high') return '#E11D48';
+        if (level === 'mod') return '#D97706';
+        return '#10B981';
+      }
+
+      // Generous SVG viewBox (160x90) so stroke-linecap="round" NEVER clips!
+      function renderRadialGauge({ score, maxScore, label, sublabel, colorHex, displayStr, compact = false }) {
+        const radius = 56;
+        const circumference = Math.PI * radius;
+        const clamped = Math.max(0, Math.min(score, maxScore));
+        const pct = maxScore > 0 ? clamped / maxScore : 0;
+        const offset = circumference * (1 - pct);
+
+        return `
+          <div class="flex flex-col items-center min-w-0">
+            <div class="relative ${compact ? 'w-24 h-14' : 'w-36 h-20'} flex items-end justify-center">
+              <svg viewBox="0 0 160 90" class="w-full h-full">
+                <path d="M 24 76 A 56 56 0 0 1 136 76"
+                  fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"
+                  class="text-slate-200 dark:text-slate-800" />
+                <path d="M 24 76 A 56 56 0 0 1 136 76"
+                  fill="none" stroke="${colorHex}" stroke-width="10" stroke-linecap="round"
+                  stroke-dasharray="${circumference.toFixed(2)}"
+                  stroke-dashoffset="${offset.toFixed(2)}"
+                  class="gauge-arc" />
+              </svg>
+              <div class="absolute bottom-0 text-center">
+                <div class="${compact ? 'text-lg' : 'text-2xl'} font-extrabold tabular-nums tracking-tight leading-none" style="color:${colorHex}">
+                  ${displayStr !== undefined ? displayStr : score}
+                </div>
+                <div class="text-[9px] sm:text-[10px] font-semibold text-slate-400 dark:text-slate-500 mt-0.5 tabular-nums">/ ${maxScore}</div>
+              </div>
+            </div>
+            <div class="${compact ? 'text-[11px]' : 'text-xs'} font-bold text-slate-800 dark:text-slate-100 mt-0.5 text-center leading-tight truncate max-w-full">${label}</div>
+            <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums text-center truncate max-w-full">${sublabel}</div>
+          </div>
+        `;
+      }
+
+      // Consistent Border-Safe Segmented Control (works cleanly at 2, 3, 4, or 5 columns on 360px+)
+      function renderSegmented({ groupId, label, options, activeVal, axis = 'thromb', syncTarget = '', compact = false }) {
+        const isBleed = axis === 'bleed';
+        const activeBtnClass = isBleed
+          ? 'bg-rose-600 text-white shadow-xs'
+          : 'bg-blue-600 text-white shadow-xs';
+        const idleBtnClass = 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/60 hover:text-slate-900 dark:hover:text-white';
+
+        return `
+          <div class="min-w-0 ${compact ? 'space-y-1' : 'space-y-1.5'}" ${syncTarget ? `data-sync-target="${syncTarget}"` : ''}>
+            ${label ? `<div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400 leading-tight truncate">${label}</div>` : ''}
+            <div class="seg-track bg-slate-100 dark:bg-slate-800/90 border-slate-200/90 dark:border-slate-700/90"
+                 style="grid-template-columns: repeat(${options.length}, minmax(0, 1fr));">
+              ${options.map(opt => {
+                const isActive = opt.val === activeVal;
+                return `
+                  <button type="button" data-seg-set="${groupId}" data-val="${opt.val}"
+                    class="seg-btn ${compact ? 'py-1.5 px-1' : 'py-2 px-1.5'} text-center font-semibold leading-tight cursor-pointer ${isActive ? activeBtnClass : idleBtnClass}">
+                    <div class="${compact ? 'text-[11px]' : 'text-xs'} truncate">${opt.main}</div>
+                    ${opt.sub ? `<div class="text-[9px] sm:text-[10px] tabular-nums ${isActive ? 'text-white/90' : 'text-slate-400 dark:text-slate-400'} truncate">${opt.sub}</div>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // Consistent Factor Card (Desktop full card OR Mobile compact 2-col tile)
+      function renderFactorCard({ syncTarget, code = '', label, shortLabel, sub, pts, checked, axis = 'thromb', actionAttr, compact = false }) {
+        const isBleed = axis === 'bleed';
+        const isSynced = syncTarget && state.syncedBadges[syncTarget] && (Date.now() - state.syncedBadges[syncTarget] < 3200);
+
+        const activeClasses = isBleed
+          ? 'bg-rose-50/90 dark:bg-rose-950/35 border-rose-400 dark:border-rose-700/80'
+          : 'bg-blue-50/90 dark:bg-blue-950/35 border-blue-400 dark:border-blue-700/80';
+
+        const idleClasses = 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700';
+
+        const checkBg = checked
+          ? (isBleed ? 'bg-rose-600 border-rose-600' : 'bg-blue-600 border-blue-600')
+          : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600';
+
+        const badgeClass = checked
+          ? (isBleed ? 'bg-rose-600 text-white' : 'bg-blue-600 text-white')
+          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400';
+
+        const ptsSign = pts > 0 ? `+${pts}` : `${pts}`;
+
+        if (compact) {
+          return `
+            <button type="button" ${actionAttr}
+              ${syncTarget ? `data-sync-target="${syncTarget}"` : ''}
+              class="factor-card ${isBleed ? 'axis-bleed' : ''} ${checked ? 'is-checked ' + activeClasses : idleClasses} min-w-0 w-full text-left px-2 py-1.5 rounded-xl border flex items-center justify-between gap-1 cursor-pointer select-none">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${checkBg}">
+                  <svg class="w-2.5 h-2.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path class="check-path" d="M5 13l4 4L19 7" />
+                  </svg>
+                </span>
+                <div class="min-w-0">
+                  <div class="text-[11.5px] font-semibold text-slate-900 dark:text-slate-100 leading-tight truncate">
+                    ${code ? `<span class="${isBleed ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'} font-extrabold mr-0.5">${code}</span>` : ''}${shortLabel || label}
+                  </div>
+                  ${isSynced ? `<div class="text-[9px] font-bold text-indigo-600 dark:text-indigo-400 leading-none mt-0.5">已連動</div>` : ''}
+                </div>
+              </div>
+              <span class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${badgeClass}">${ptsSign}</span>
+            </button>
+          `;
+        }
+
+        return `
+          <button type="button" ${actionAttr}
+            ${syncTarget ? `data-sync-target="${syncTarget}"` : ''}
+            class="factor-card ${isBleed ? 'axis-bleed' : ''} ${checked ? 'is-checked ' + activeClasses : idleClasses} min-w-0 w-full text-left p-3 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer select-none">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span class="mt-0.5 w-[18px] h-[18px] rounded-md border flex items-center justify-center shrink-0 transition-colors ${checkBg}">
+                <svg class="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <path class="check-path" d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center flex-wrap gap-1.5">
+                  <span class="text-[13px] font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                    ${code ? `<span class="inline-block min-w-[1.2rem] ${isBleed ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400'} font-bold">${code}</span> ` : ''}${label}
+                  </span>
+                  ${isSynced ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">已同步</span>` : ''}
+                </div>
+                ${sub ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug truncate">${sub}</div>` : ''}
+              </div>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums transition-colors ${badgeClass}">${ptsSign}</span>
+          </button>
+        `;
+      }
+
+      function renderSmartSyncBar(compact = false) {
+        if (compact) {
+          return `
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/35 border border-indigo-200/80 dark:border-indigo-800/60">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <svg class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span class="text-[11px] font-bold text-indigo-900 dark:text-indigo-200 truncate">共用因子智慧連動 (年齡/共病/用藥)</span>
+              </div>
+              <button data-action="toggle-sync" type="button" role="switch" aria-checked="${state.smartSync}"
+                class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${state.smartSync ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'}">
+                <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${state.smartSync ? 'translate-x-4' : 'translate-x-0'}"></span>
+              </button>
+            </div>
+          `;
+        }
+        return `
+          <div class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/35 border border-indigo-200/80 dark:border-indigo-800/60">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-xl bg-indigo-600/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-indigo-950 dark:text-indigo-200">共用因子智慧連動 (Smart Cross-Sync)</div>
+                <div class="text-[11px] text-indigo-700/80 dark:text-indigo-300/75">自動同步年齡、高血壓、糖尿病、中風史、癌症、風濕病、肝腎功能與用藥</div>
+              </div>
+            </div>
+            <button data-action="toggle-sync" type="button" role="switch" aria-checked="${state.smartSync}"
+              class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${state.smartSync ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'}">
+              <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${state.smartSync ? 'translate-x-5' : 'translate-x-0'}"></span>
+            </button>
+          </div>
+        `;
+      }
+
+      /* ----------------------------------------------------------------------
+         6. RENDER DESKTOP LEFT PANEL (Consistent 2-Col Modular Cards)
+         ---------------------------------------------------------------------- */
+      function renderDesktopLeftPanel() {
+        const container = document.getElementById('desktopLeftPanel');
+        if (!container) return;
+
+        if (state.activeTab === 'afib') {
+          const r = calcAfib();
+          container.innerHTML = `
+            ${renderSmartSyncBar(false)}
+
+            <!-- CHA2DS2-VASc Card -->
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-1.5 h-6 rounded-full bg-blue-600 shrink-0"></span>
+                  <div class="min-w-0">
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">CHA₂DS₂-VASc 中風與栓塞風險</h2>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">非瓣膜性 AFib 年化缺血性中風風險 (同步計算 2024 ESC CHA₂DS₂-VA)</p>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80 shrink-0">
+                  ${r.chads} 分 (VA: ${r.chadsVa})
+                </span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                ${renderSegmented({
+                  groupId: 'afib_sex', label: '生理性別 (Sex)', activeVal: state.afib.sex,
+                  options: [{ val: 'M', main: '男性', sub: '0 分' }, { val: 'F', main: '女性', sub: '+1 分' }]
+                })}
+                ${renderSegmented({
+                  groupId: 'afib_age', label: '年齡層 (Age)', activeVal: state.afib.age, syncTarget: 'chads_age',
+                  options: [{ val: 'lt65', main: '<65', sub: '0 分' }, { val: '65_74', main: '65–74', sub: '+1 分' }, { val: 'ge75', main: '≥75', sub: '+2 分' }]
+                })}
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                ${AFIB_CHADS_ITEMS.map(item => renderFactorCard({
+                  syncTarget: item.syncKey ? `chads_${item.id}` : '',
+                  code: item.code, label: item.label, sub: item.sub, pts: item.pts,
+                  checked: Boolean(state.afib.chads[item.id]), axis: 'thromb',
+                  actionAttr: `data-toggle="afib_chads" data-id="${item.id}"`
+                })).join('')}
+              </div>
+            </div>
+
+            <!-- DOAC Score / HAS-BLED Card -->
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-1.5 h-6 rounded-full bg-rose-600 shrink-0"></span>
+                  <div class="min-w-0">
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">
+                      ${state.afib.bleedTool === 'doac' ? 'DOAC Score 出血風險 (2023 Circulation)' : 'HAS-BLED 大出血風險 (2010 Chest)'}
+                    </h2>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                      ${state.afib.bleedTool === 'doac' ? '專為 DOAC 族群驗證，總分 ≥10 分上限計 10 分' : '傳統通用大出血風險評估與可矯正因子檢視 (0–9 分)'}
+                    </p>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/80 shrink-0">
+                  ${state.afib.bleedTool === 'doac' ? `${r.doacCapped} 分 (${r.doacTier.label})` : `${r.hasbled} 分 (${r.bleedLevelLabel})`}
+                </span>
+              </div>
+
+              ${renderSegmented({
+                groupId: 'afib_bleed_tool', label: '出血量表切換 (兩量表與 CHA₂DS₂-VASc 三方即時同步)', activeVal: state.afib.bleedTool, axis: 'bleed',
+                options: [
+                  { val: 'doac', main: 'DOAC Score (2023 推薦)', sub: '0–10 分 / 5級分層' },
+                  { val: 'hasbled', main: 'HAS-BLED (傳統通用)', sub: '0–9 分 / Warfarin適用' }
+                ]
+              })}
+
+              ${state.afib.bleedTool === 'doac' ? `
+                <div class="space-y-3">
+                  <div>
+                    ${renderSegmented({
+                      groupId: 'doac_age', label: '1. 年齡分級 (Age)', activeVal: state.afib.doacAge, axis: 'bleed', syncTarget: 'doac_age',
+                      options: [
+                        { val: 'lt65', main: '<65', sub: '0' }, { val: '65_69', main: '65–69', sub: '+2' },
+                        { val: '70_74', main: '70–74', sub: '+3' }, { val: '75_79', main: '75–79', sub: '+4' },
+                        { val: 'ge80', main: '≥80', sub: '+5' }
+                      ]
+                    })}
+                    ${state.afib.doacAgeHint ? `<div class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-1">💡 ${state.afib.doacAgeHint}</div>` : ''}
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-3">
+                    ${renderSegmented({
+                      groupId: 'doac_crcl', label: '2. 腎功能 CrCl / eGFR (mL/min)', activeVal: state.afib.doacCrCl, axis: 'bleed', syncTarget: 'doac_crcl',
+                      options: [{ val: 'gt60', main: '>60', sub: '0' }, { val: '30_60', main: '30–60', sub: '+1' }, { val: 'lt30', main: '<30', sub: '+2' }]
+                    })}
+                    ${renderSegmented({
+                      groupId: 'doac_antiplt', label: '3. 抗血小板藥物併用', activeVal: state.afib.doacAntiplt, axis: 'bleed',
+                      options: [{ val: 'none', main: '無', sub: '0' }, { val: 'aspirin', main: 'Aspirin', sub: '+2' }, { val: 'dapt', main: 'DAPT', sub: '+3' }]
+                    })}
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2.5">
+                    ${DOAC_CHECK_ITEMS.map((item, idx) => renderFactorCard({
+                      syncTarget: item.syncKey ? `doac_${item.id}` : '',
+                      code: `${idx + 4}.`, label: item.label, sub: item.sub, pts: item.pts,
+                      checked: Boolean(state.afib.doac[item.id]), axis: 'bleed',
+                      actionAttr: `data-toggle="afib_doac" data-id="${item.id}"`
+                    })).join('')}
+                  </div>
+                </div>
+              ` : `
+                <div class="grid grid-cols-2 gap-2.5">
+                  ${AFIB_HASBLED_ITEMS.map(item => renderFactorCard({
+                    syncTarget: item.syncKey ? `hasbled_${item.id}` : '',
+                    code: item.code, label: item.label, sub: item.sub, pts: item.pts,
+                    checked: Boolean(state.afib.hasbled[item.id]), axis: 'bleed',
+                    actionAttr: `data-toggle="afib_hasbled" data-id="${item.id}"`
+                  })).join('')}
+                </div>
+                <p class="text-[11px] text-slate-400 dark:text-slate-500">註：HAS-BLED 之 H 係指未控制高血壓 (SBP &gt; 160 mmHg)；若血壓已控制良好可手動取消勾選。</p>
+              `}
+            </div>
+          `;
+        } else if (state.activeTab === 'inpatient') {
+          const r = calcInpatient();
+          container.innerHTML = `
+            ${renderSmartSyncBar(false)}
+
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-1.5 h-6 rounded-full bg-blue-600 shrink-0"></span>
+                  <div>
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Padua Prediction Score (內科 VTE 風險)</h2>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">0–20 分；≥4 分為高靜脈血栓風險</p>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80">${r.padua} 分</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                ${PADUA_ITEMS.map(item => renderFactorCard({
+                  syncTarget: item.syncKey ? `padua_${item.id}` : '',
+                  label: item.label, sub: item.sub, pts: item.pts,
+                  checked: Boolean(state.inpatient.padua[item.id]), axis: 'thromb',
+                  actionAttr: `data-toggle="padua" data-id="${item.id}"`
+                })).join('')}
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-1.5 h-6 rounded-full bg-rose-600 shrink-0"></span>
+                  <div>
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">IMPROVE Bleeding Risk Score (內科出血風險)</h2>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">0–30.5 分；≥7 分為高出血風險</p>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/80">${r.improve} 分</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                ${renderSegmented({
+                  groupId: 'improve_age', label: '年齡層 (Age)', activeVal: state.inpatient.improveAge, axis: 'bleed', syncTarget: 'improve_age',
+                  options: [{ val: 'lt40', main: '<40', sub: '0' }, { val: '40_84', main: '40–84', sub: '+1.5' }, { val: 'ge85', main: '≥85', sub: '+3.5' }]
+                })}
+                ${renderSegmented({
+                  groupId: 'improve_gfr', label: '腎功能 (eGFR)', activeVal: state.inpatient.improveGfr, axis: 'bleed',
+                  options: [{ val: 'ge60', main: '≥60', sub: '0' }, { val: '30_59', main: '30–59', sub: '+1' }, { val: 'lt30', main: '<30', sub: '+2.5' }]
+                })}
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                ${IMPROVE_ITEMS.map(item => renderFactorCard({
+                  syncTarget: item.syncKey ? `improve_${item.id}` : '',
+                  label: item.label, sub: item.sub, pts: item.pts,
+                  checked: Boolean(state.inpatient.improve[item.id]), axis: 'bleed',
+                  actionAttr: `data-toggle="improve" data-id="${item.id}"`
+                })).join('')}
+              </div>
+            </div>
+          `;
+        } else if (state.activeTab === 'caprini') {
+          const r = calcCaprini();
+          // Preserve IME typing by keeping the search input separate from the list container
+          const existingSearch = document.getElementById('desktopCapriniSearch');
+          if (!existingSearch) {
+            container.innerHTML = `
+              <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 space-y-4">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div class="flex items-center gap-2.5">
+                    <span class="w-1.5 h-6 rounded-full bg-blue-600 shrink-0"></span>
+                    <div>
+                      <h2 class="text-sm font-bold text-slate-900 dark:text-white">Caprini VTE Risk Assessment Model</h2>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400">外科手術病人靜脈血栓風險分層 (2005/2013 國際實證版)</p>
+                    </div>
+                  </div>
+                  <button type="button" id="btnDesktopCapriniFilter"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors"></button>
+                </div>
+
+                <div class="relative">
+                  <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                  <input id="desktopCapriniSearch" type="text" value="${state.caprini.searchQuery.replace(/"/g, '&quot;')}"
+                    placeholder="搜尋危險因子（支援中文注音/關鍵字：骨折、腫瘤、BMI、石膏、導管...）"
+                    class="w-full pl-10 pr-9 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-blue-500" />
+                  <button type="button" id="btnDesktopClearCapriniSearch" aria-label="清除搜尋"
+                    class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                  </button>
+                </div>
+
+                <div id="desktopCapriniAgeSlot"></div>
+                <div id="desktopCapriniListSlot" class="space-y-3"></div>
+              </div>
+            `;
+          }
+          renderDesktopCapriniInner();
+        } else if (state.activeTab === 'wells') {
+          const isDvt = state.wells.mode === 'dvt';
+          const items = isDvt ? WELLS_DVT_ITEMS : WELLS_PE_ITEMS;
+          const bucket = isDvt ? state.wells.dvt : state.wells.pe;
+          const r = calcWells();
+
+          container.innerHTML = `
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-1.5 h-6 rounded-full bg-blue-600 shrink-0"></span>
+                  <div>
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Wells' Criteria 急性血栓臨床機率評估</h2>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">結合 PERC Rule、年齡校正 D-dimer 與影像檢查之實證診斷流程</p>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80">${r.score} 分</span>
+              </div>
+
+              ${renderSegmented({
+                groupId: 'wells_mode', label: '評估類型切換', activeVal: state.wells.mode,
+                options: [
+                  { val: 'dvt', main: "深層靜脈栓塞 (Wells' DVT)", sub: '10 項指標 / -2 ~ 9 分' },
+                  { val: 'pe', main: "肺栓塞 (Wells' PE)", sub: '7 項指標 / 0 ~ 12.5 分' }
+                ]
+              })}
+
+              <div class="grid grid-cols-2 gap-2.5">
+                ${items.map(item => renderFactorCard({
+                  label: item.label, sub: item.sub, pts: item.pts,
+                  checked: Boolean(bucket[item.id]),
+                  axis: item.pts < 0 ? 'bleed' : 'thromb',
+                  actionAttr: `data-toggle="wells_${state.wells.mode}" data-id="${item.id}"`
+                })).join('')}
+              </div>
+
+              ${!isDvt ? `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100">PERC Rule 排除核對 &amp; 年齡校正 D-dimer</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">PERC 已勾選 ${r.percCount}/8 項 · ${state.wells.ddimerAge}歲 D-dimer 閾值 <strong class="tabular-nums text-blue-600 dark:text-blue-400">${r.ddimerCutoff} μg/L FEU</strong></div>
+                  </div>
+                  <button type="button" data-open-modal="perc"
+                    class="shrink-0 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors">
+                    開啟核對
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+      }
+
+      // Partial DOM update for Desktop Caprini (preserves IME search input focus!)
+      function renderDesktopCapriniInner() {
+        const filterBtn = document.getElementById('btnDesktopCapriniFilter');
+        const clearBtn = document.getElementById('btnDesktopClearCapriniSearch');
+        const ageSlot = document.getElementById('desktopCapriniAgeSlot');
+        const listSlot = document.getElementById('desktopCapriniListSlot');
+        if (!ageSlot || !listSlot) return;
+
+        if (filterBtn) {
+          filterBtn.textContent = state.caprini.onlySelected ? '顯示全部項目' : '只看已勾選';
+          filterBtn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+            state.caprini.onlySelected
+              ? 'bg-blue-600 text-white border-blue-600'
+              : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+          }`;
+        }
+        if (clearBtn) {
+          clearBtn.classList.toggle('hidden', !state.caprini.searchQuery);
+        }
+
+        ageSlot.innerHTML = renderSegmented({
+          groupId: 'caprini_age', label: '病人年齡層 (Age Group)', activeVal: state.caprini.age,
+          options: [
+            { val: 'lt41', main: '<41歲', sub: '0' }, { val: '41_60', main: '41–60', sub: '+1' },
+            { val: '61_74', main: '61–74', sub: '+2' }, { val: 'ge75', main: '≥75歲', sub: '+3' }
+          ]
+        });
+
+        const q = state.caprini.searchQuery.trim().toLowerCase();
+        listSlot.innerHTML = CAPRINI_GROUPS.map(group => {
+          const selectedCount = group.items.filter(i => state.caprini.checked[i.id]).length;
+          const visibleItems = group.items.filter(i => {
+            if (state.caprini.onlySelected && !state.caprini.checked[i.id]) return false;
+            if (q && !(`${i.label} ${i.shortLabel} ${i.sub}`).toLowerCase().includes(q)) return false;
+            return true;
+          });
+          const isCollapsed = state.caprini.collapsed[group.pts] && !state.caprini.onlySelected && !q;
+
+          return `
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800">
+              <button type="button" data-caprini-group="${group.pts}"
+                class="w-full px-3.5 py-2.5 ${isCollapsed ? 'rounded-xl' : 'rounded-t-xl border-b border-slate-200/80 dark:border-slate-800'} bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-left transition-colors">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">+${group.pts} 分</span>
+                  <span class="text-xs font-bold text-slate-800 dark:text-slate-100">${group.title} (${group.items.length} 項)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  ${selectedCount > 0 ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-blue-600 text-white">已選 ${selectedCount}</span>` : ''}
+                  <svg class="w-4 h-4 text-slate-400 transition-transform ${isCollapsed ? '' : 'rotate-180'}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </button>
+              ${!isCollapsed ? `
+                <div class="p-3 grid grid-cols-2 gap-2.5 bg-white dark:bg-slate-900 rounded-b-xl">
+                  ${visibleItems.length > 0 ? visibleItems.map(item => renderFactorCard({
+                    label: item.label, sub: item.sub, pts: group.pts,
+                    checked: Boolean(state.caprini.checked[item.id]), axis: 'thromb',
+                    actionAttr: `data-toggle="caprini" data-id="${item.id}"`
+                  })).join('') : `<div class="col-span-full text-xs text-slate-400 py-2 text-center">${q ? '無符合搜尋條件之項目' : '此分組尚無勾選項目'}</div>`}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      /* ----------------------------------------------------------------------
+         7. RENDER SHARED DASHBOARD (Desktop Sticky & Mobile Result Stage)
+         ---------------------------------------------------------------------- */
+      function renderEmrFooter(compact = false) {
+        return `
+          <div class="flex items-center gap-2">
+            <div class="seg-track bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 shrink-0" style="grid-template-columns: 1fr 1fr;">
+              <button type="button" data-emr-lang="zh" class="seg-btn px-2 py-1.5 text-[11px] font-bold ${state.emrLang === 'zh' ? 'bg-slate-900 text-white dark:bg-blue-600' : 'text-slate-500 dark:text-slate-400'}">中文</button>
+              <button type="button" data-emr-lang="en" class="seg-btn px-2 py-1.5 text-[11px] font-bold ${state.emrLang === 'en' ? 'bg-slate-900 text-white dark:bg-blue-600' : 'text-slate-500 dark:text-slate-400'}">EN</button>
+            </div>
+            <button type="button" data-action="copy-emr"
+              class="flex-1 ${compact ? 'py-2 text-xs' : 'py-2.5 text-xs sm:text-sm'} px-3 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-semibold shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              <span class="truncate">複製病歷 (${state.emrLang === 'zh' ? '中文' : 'SOAP'})</span>
+            </button>
+            <button type="button" data-action="save-history" title="暫存至近期評估紀錄"
+              class="shrink-0 ${compact ? 'p-2' : 'p-2.5'} rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+              </svg>
+            </button>
+          </div>
+        `;
+      }
+
+      function renderDashboardHTML(compact = false) {
+        if (state.activeTab === 'afib') {
+          const r = calcAfib();
+          const isDoac = state.afib.bleedTool === 'doac';
+          const chadsColor = r.oacLevel === 'high' ? '#2563EB' : (r.oacLevel === 'mod' ? '#D97706' : '#10B981');
+          const bleedColor = isDoac ? r.doacTier.color : getRiskColorHex(r.bleedLevel);
+          const chadsPct = Math.min(100, (r.chads / 9) * 100);
+          const bleedPct = isDoac ? Math.min(100, (r.doacCapped / 10) * 100) : Math.min(100, (r.hasbled / 9) * 100);
+
+          return `
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">AFib 雙向風險判讀</h3>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/70 tabular-nums">
+                  CHA₂DS₂-VA: ${r.chadsVa}
+                </span>
+                <button type="button" data-switch-bleed-tool="${isDoac ? 'hasbled' : 'doac'}"
+                  class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 tabular-nums transition-colors cursor-pointer">
+                  ${isDoac ? `HAS-BLED ${r.hasbled} (${r.bleedLevelLabel}) ⇄` : `DOAC ${r.doacCapped} (${r.doacTier.label}) ⇄`}
+                </button>
+              </div>
+            </div>
+
+            <!-- Dual Radial Gauges -->
+            <div class="grid grid-cols-2 gap-2">
+              ${renderRadialGauge({
+                score: r.chads, maxScore: 9, compact,
+                label: 'CHA₂DS₂-VASc', sublabel: `年化中風 ${r.chadsRisk}`, colorHex: chadsColor
+              })}
+              ${isDoac ? renderRadialGauge({
+                score: r.doacCapped, maxScore: 10, compact,
+                label: `DOAC (${r.doacTier.label})`, sublabel: `年大出血 ${r.doacTier.rate}`, colorHex: bleedColor
+              }) : renderRadialGauge({
+                score: r.hasbled, maxScore: 9, compact,
+                label: `HAS-BLED (${r.bleedLevelLabel})`, sublabel: `年大出血 ${r.hasbledRisk}`, colorHex: bleedColor
+              })}
+            </div>
+
+            ${isDoac ? `
+              <!-- DOAC 5-Tier Bar -->
+              <div class="${compact ? 'p-2.5' : 'p-3'} rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 space-y-1.5">
+                <div class="flex items-center justify-between text-[10px] sm:text-[11px]">
+                  <span class="font-bold text-slate-700 dark:text-slate-200">DOAC Score 5 級分層</span>
+                  ${r.doacRaw > 10
+                    ? `<span class="px-1.5 py-0.5 rounded-full font-bold bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 tabular-nums">原始 ${r.doacRaw} → 上限 10</span>`
+                    : `<span class="font-semibold text-slate-500 dark:text-slate-400 tabular-nums">${r.doacTier.en} · ${r.doacTier.rate}/年</span>`}
+                </div>
+                <div class="grid grid-cols-5 gap-1">
+                  ${DOAC_TIERS.map(t => {
+                    const active = t.id === r.doacTier.id;
+                    return `
+                      <div class="flex flex-col items-center gap-0.5">
+                        <div class="w-full h-1.5 rounded-full ${t.bg} ${active ? 'opacity-100 ring-2 ring-offset-1 ring-slate-400 dark:ring-offset-slate-900' : 'opacity-25'}"></div>
+                        <span class="text-[9px] tabular-nums ${active ? 'font-extrabold text-slate-900 dark:text-white' : 'text-slate-400'}">${t.range}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            ` : `
+              <!-- Net Benefit Bar -->
+              <div class="${compact ? 'p-2.5' : 'p-3'} rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 space-y-1.5">
+                <div class="flex items-center gap-2 text-[11px] tabular-nums">
+                  <span class="w-11 font-semibold text-blue-600 dark:text-blue-400">栓塞軸</span>
+                  <div class="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-blue-600" style="width:${chadsPct}%"></div></div>
+                  <span class="w-12 text-right font-bold text-slate-700 dark:text-slate-200">${r.chadsRisk}</span>
+                </div>
+                <div class="flex items-center gap-2 text-[11px] tabular-nums">
+                  <span class="w-11 font-semibold text-rose-600 dark:text-rose-400">出血軸</span>
+                  <div class="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-rose-600" style="width:${bleedPct}%"></div></div>
+                  <span class="w-12 text-right font-bold text-slate-700 dark:text-slate-200">${r.hasbledRisk}</span>
+                </div>
+              </div>
+            `}
+
+            <!-- OAC Recommendation -->
+            <div class="${compact ? 'p-2' : 'p-3.5'} rounded-xl border ${r.oacLevel === 'high' ? 'bg-blue-50/75 dark:bg-blue-950/35 border-blue-200 dark:border-blue-800/70' : (r.oacLevel === 'mod' ? 'bg-amber-50/75 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/70' : 'bg-emerald-50/75 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800/70')} space-y-0.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">${r.oacTitle}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700 shrink-0">${r.oacClass}</span>
+              </div>
+              <p class="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-snug">${r.oacDesc}</p>
+            </div>
+
+            <!-- Bleeding Management + Quick DOAC Dose CTA -->
+            <div class="${compact ? 'p-2' : 'p-3.5'} rounded-xl bg-rose-50/65 dark:bg-rose-950/25 border border-rose-200/80 dark:border-rose-800/60 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-rose-800 dark:text-rose-300">
+                  ${(r.doacCapped >= 8 || r.hasbled >= 3) ? '⚠️ 高出血風險藥事介入' : '藥事照護重點'}
+                </span>
+                <button type="button" data-open-modal="crcl"
+                  class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 text-[10px] font-bold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                  核對 DOAC 劑量 →
+                </button>
+              </div>
+              <p class="text-[11px] text-rose-950/80 dark:text-rose-200/80 leading-relaxed">
+                <strong>高出血分非停藥絕對禁忌</strong>；應停用非必要 Aspirin/NSAIDs、評估 PPI 護胃並依 CrCl/體重/年齡核對 DOAC 減量條件。
+                ${r.modifiableList.length > 0 ? `<span class="block mt-0.5 font-semibold">可矯正項目：${r.modifiableList.join('、')}</span>` : ''}
+              </p>
+            </div>
+
+            ${!compact ? renderEmrFooter(false) : ''}
+          `;
+        } else if (state.activeTab === 'inpatient') {
+          const r = calcInpatient();
+          const paduaColor = r.paduaHigh ? '#2563EB' : '#10B981';
+          const impColor = r.improveHigh ? '#E11D48' : '#10B981';
+          const q1 = !r.paduaHigh && !r.improveHigh;
+          const q2 = !r.paduaHigh && r.improveHigh;
+          const q3 = r.paduaHigh && !r.improveHigh;
+          const q4 = r.paduaHigh && r.improveHigh;
+
+          return `
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">住院內科雙向風險判讀</h3>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Padua × IMPROVE</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              ${renderRadialGauge({ score: r.padua, maxScore: 20, compact, label: 'Padua (栓塞)', sublabel: r.paduaHigh ? '高風險 (~11%)' : '低風險 (~0.3%)', colorHex: paduaColor })}
+              ${renderRadialGauge({ score: r.improve, maxScore: 30.5, compact, label: 'IMPROVE (出血)', sublabel: r.improveHigh ? '高出血 (~4.1%)' : '低出血 (~0.4%)', colorHex: impColor })}
+            </div>
+
+            <!-- 2x2 Matrix -->
+            <div class="${compact ? 'p-2.5' : 'p-3'} rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 space-y-1.5">
+              <div class="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300">2×2 臨床預防決策矩陣</div>
+              <div class="grid grid-cols-2 gap-1.5 text-[10px] sm:text-[11px]">
+                <div class="p-2 rounded-lg border ${q1 ? 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-500 text-emerald-950 dark:text-emerald-200 font-bold' : 'bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-400'}">
+                  <div>Padua &lt;4 · IMP &lt;7</div><div class="text-[10px] opacity-90">早期下床活動</div>
+                </div>
+                <div class="p-2 rounded-lg border ${q2 ? 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-500 text-emerald-950 dark:text-emerald-200 font-bold' : 'bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-400'}">
+                  <div>Padua &lt;4 · IMP ≥7</div><div class="text-[10px] opacity-90">避免藥物預防</div>
+                </div>
+                <div class="p-2 rounded-lg border ${q3 ? 'bg-blue-100 dark:bg-blue-950/60 border-blue-500 text-blue-950 dark:text-blue-200 font-bold' : 'bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-400'}">
+                  <div>Padua ≥4 · IMP &lt;7</div><div class="text-[10px] opacity-90">藥物預防 (LMWH/UFH)</div>
+                </div>
+                <div class="p-2 rounded-lg border ${q4 ? 'bg-amber-100 dark:bg-amber-950/60 border-amber-500 text-amber-950 dark:text-amber-200 font-bold' : 'bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-400'}">
+                  <div>Padua ≥4 · IMP ≥7</div><div class="text-[10px] opacity-90">機械預防 (IPC/GCS)</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="${compact ? 'p-2.5' : 'p-3.5'} rounded-xl border ${r.matrixColor === 'blue' ? 'bg-blue-50/75 dark:bg-blue-950/35 border-blue-200 dark:border-blue-800/70' : (r.matrixColor === 'amber' ? 'bg-amber-50/75 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/70' : 'bg-emerald-50/75 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800/70')} space-y-1">
+              <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">${r.matrixTitle}</div>
+              <p class="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${r.matrixDesc}</p>
+            </div>
+
+            ${!compact ? renderEmrFooter(false) : ''}
+          `;
+        } else if (state.activeTab === 'caprini') {
+          const r = calcCaprini();
+          const gaugeColor = getRiskColorHex(r.level);
+          return `
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Caprini 外科 VTE 風險判讀</h3>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">CHEST 指引</span>
+            </div>
+
+            <div class="flex justify-center">
+              ${renderRadialGauge({ score: r.score, maxScore: 15, compact, label: `${r.tier} (${r.score}分)`, sublabel: `預估 VTE 發生率 ${r.rate}`, colorHex: gaugeColor })}
+            </div>
+
+            <!-- 4-tier visual bar -->
+            <div class="grid grid-cols-4 gap-1 text-center text-[10px]">
+              ${[
+                { lbl: '0分 極低', active: r.score === 0, cls: 'bg-emerald-100 border-emerald-500 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' },
+                { lbl: '1–2 低', active: r.score >= 1 && r.score <= 2, cls: 'bg-green-100 border-green-500 text-green-800 dark:bg-green-950/60 dark:text-green-300' },
+                { lbl: '3–4 中', active: r.score >= 3 && r.score <= 4, cls: 'bg-amber-100 border-amber-500 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' },
+                { lbl: '≥5 高風險', active: r.score >= 5, cls: 'bg-rose-100 border-rose-500 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300' }
+              ].map(t => `<div class="py-1.5 px-1 rounded-lg border font-bold ${t.active ? t.cls : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-400'}">${t.lbl}</div>`).join('')}
+            </div>
+
+            <div class="${compact ? 'p-2.5' : 'p-3.5'} rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 space-y-1">
+              <div class="text-xs font-bold text-slate-900 dark:text-white">建議圍術期預防策略</div>
+              <p class="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${r.rec}</p>
+            </div>
+
+            ${r.factors.length > 0 ? `
+              <div class="flex flex-wrap gap-1">
+                ${r.factors.slice(0, 10).map(f => `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60">${f}</span>`).join('')}
+                ${r.factors.length > 10 ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500">+${r.factors.length - 10} 項</span>` : ''}
+              </div>
+            ` : ''}
+
+            ${!compact ? renderEmrFooter(false) : ''}
+          `;
+        } else {
+          const r = calcWells();
+          const gaugeColor = getRiskColorHex(r.level);
+          return `
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">${r.isDvt ? "Wells' DVT" : "Wells' PE"} 臨床機率判讀</h3>
+              ${!r.isDvt ? `
+                <button type="button" data-open-modal="perc"
+                  class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 cursor-pointer">
+                  PERC (${r.percCount}/8) · D-dimer →
+                </button>
+              ` : ''}
+            </div>
+
+            <div class="flex justify-center">
+              ${renderRadialGauge({
+                score: Math.max(0, r.score), maxScore: r.maxGauge, displayStr: r.score, compact,
+                label: r.twoTier, sublabel: `三層法：${r.threeTier}`, colorHex: gaugeColor
+              })}
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-center">
+              <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70">
+                <div class="text-[10px] font-semibold text-slate-400">兩層法 (Two-Tier)</div>
+                <div class="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5">${r.twoTier.split(' ')[0]}</div>
+              </div>
+              <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70">
+                <div class="text-[10px] font-semibold text-slate-400">三層法 (Three-Tier)</div>
+                <div class="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5">${r.threeTier.split(' ')[0]}</div>
+              </div>
+            </div>
+
+            <div class="${compact ? 'p-2.5' : 'p-3.5'} rounded-xl bg-blue-50/75 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-800/70 space-y-1">
+              <div class="text-xs font-bold text-blue-900 dark:text-blue-200">實證診斷處置流程</div>
+              <p class="text-[11px] sm:text-xs text-slate-700 dark:text-slate-300 leading-relaxed">${r.workflow}</p>
+            </div>
+
+            ${!compact ? renderEmrFooter(false) : ''}
+          `;
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         8. RENDER MOBILE ZERO-SCROLL ONE-PAGE VIEW (< 1024px)
+         ---------------------------------------------------------------------- */
+      function renderMobileOnePage() {
+        const liveStrip = document.getElementById('mobileLiveStrip');
+        const subNav = document.getElementById('mobileSubNav');
+        const stage = document.getElementById('mobileStage');
+        const dock = document.getElementById('mobileBottomDock');
+        if (!liveStrip || !subNav || !stage || !dock) return;
+
+        const tab = state.activeTab;
+        const sub = state.mobileSubTab[tab];
+
+        // 1. Live Score Strip (Compact, clickable to jump to any sub-view)
+        if (tab === 'afib') {
+          const r = calcAfib();
+          const isDoac = state.afib.bleedTool === 'doac';
+          liveStrip.innerHTML = `
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-mobile-sub="thromb" class="text-left px-3 py-2 rounded-xl border transition-colors ${sub === 'thromb' ? 'bg-blue-50 dark:bg-blue-950/45 border-blue-400 dark:border-blue-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'}">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">CHA₂DS₂-VASc</span>
+                  <span class="text-[10px] font-bold px-1.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 tabular-nums">${r.chadsRisk}</span>
+                </div>
+                <div class="flex items-baseline justify-between mt-0.5">
+                  <span class="text-lg font-extrabold text-blue-600 dark:text-blue-400 tabular-nums leading-none">${r.chads}<span class="text-[10px] font-medium text-slate-400 ml-0.5">/9</span></span>
+                  <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">${r.oacClass}</span>
+                </div>
+              </button>
+              <button type="button" data-mobile-sub="bleed" class="text-left px-3 py-2 rounded-xl border transition-colors ${sub === 'bleed' ? 'bg-rose-50 dark:bg-rose-950/45 border-rose-400 dark:border-rose-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'}">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">${isDoac ? 'DOAC Score' : 'HAS-BLED'}</span>
+                  <span class="text-[10px] font-bold px-1.5 rounded bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 truncate">${isDoac ? r.doacTier.label : r.bleedLevelLabel}</span>
+                </div>
+                <div class="flex items-baseline justify-between mt-0.5">
+                  <span class="text-lg font-extrabold text-rose-600 dark:text-rose-400 tabular-nums leading-none">${isDoac ? r.doacCapped : r.hasbled}<span class="text-[10px] font-medium text-slate-400 ml-0.5">/${isDoac ? 10 : 9}</span></span>
+                  <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums truncate">${isDoac ? r.doacTier.rate : r.hasbledRisk}</span>
+                </div>
+              </button>
+            </div>
+          `;
+          subNav.innerHTML = renderMobileSubTabs([
+            { id: 'thromb', label: '① 栓塞評估', accent: 'blue' },
+            { id: 'bleed', label: '② 出血評估', accent: 'rose' },
+            { id: 'result', label: '③ 判讀建議', accent: 'slate' }
+          ], sub);
+        } else if (tab === 'inpatient') {
+          const r = calcInpatient();
+          liveStrip.innerHTML = `
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-mobile-sub="thromb" class="text-left px-3 py-2 rounded-xl border transition-colors ${sub === 'thromb' ? 'bg-blue-50 dark:bg-blue-950/45 border-blue-400 dark:border-blue-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'}">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Padua (VTE)</span>
+                  <span class="text-[10px] font-bold px-1.5 rounded ${r.paduaHigh ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300'}">${r.paduaHigh ? '高風險' : '低風險'}</span>
+                </div>
+                <div class="text-lg font-extrabold text-blue-600 dark:text-blue-400 tabular-nums leading-none mt-1">${r.padua}<span class="text-[10px] font-medium text-slate-400 ml-0.5">分 (≥4高)</span></div>
+              </button>
+              <button type="button" data-mobile-sub="bleed" class="text-left px-3 py-2 rounded-xl border transition-colors ${sub === 'bleed' ? 'bg-rose-50 dark:bg-rose-950/45 border-rose-400 dark:border-rose-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'}">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">IMPROVE (出血)</span>
+                  <span class="text-[10px] font-bold px-1.5 rounded ${r.improveHigh ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300'}">${r.improveHigh ? '高出血' : '低出血'}</span>
+                </div>
+                <div class="text-lg font-extrabold text-rose-600 dark:text-rose-400 tabular-nums leading-none mt-1">${r.improve}<span class="text-[10px] font-medium text-slate-400 ml-0.5">分 (≥7高)</span></div>
+              </button>
+            </div>
+          `;
+          subNav.innerHTML = renderMobileSubTabs([
+            { id: 'thromb', label: '① Padua 栓塞', accent: 'blue' },
+            { id: 'bleed', label: '② IMPROVE 出血', accent: 'rose' },
+            { id: 'result', label: '③ 2×2 判讀', accent: 'slate' }
+          ], sub);
+        } else if (tab === 'caprini') {
+          const r = calcCaprini();
+          const badgeCls = r.level === 'high' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300' : (r.level === 'mod' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300');
+          liveStrip.innerHTML = `
+            <div class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums leading-none">${r.score}<span class="text-[10px] font-semibold text-slate-400 ml-0.5">分</span></span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-slate-900 dark:text-white">Caprini VTE</span>
+                    <span class="text-[10px] font-bold px-1.5 py-0.2 rounded ${badgeCls}">${r.tier} (${r.rate})</span>
+                  </div>
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">已勾選 ${r.factors.length} 項危險因子</div>
+                </div>
+              </div>
+              <button type="button" data-mobile-sub="${sub === 'result' ? 'input' : 'result'}"
+                class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                ${sub === 'result' ? '返回勾選' : '預防建議'}
+              </button>
+            </div>
+          `;
+          subNav.innerHTML = renderMobileSubTabs([
+            { id: 'input', label: '① 分級危險因子勾選', accent: 'blue' },
+            { id: 'result', label: '② 外科風險判讀', accent: 'slate' }
+          ], sub);
+        } else {
+          const r = calcWells();
+          liveStrip.innerHTML = `
+            <div class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-xl font-extrabold tabular-nums leading-none" style="color:${getRiskColorHex(r.level)}">${r.score}<span class="text-[10px] font-semibold text-slate-400 ml-0.5">分</span></span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${r.isDvt ? "Wells' DVT" : "Wells' PE"} · ${r.twoTier.split(' ')[0]}</div>
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">三層法：${r.threeTier}</div>
+                </div>
+              </div>
+              ${!r.isDvt ? `
+                <button type="button" data-open-modal="perc" class="shrink-0 px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                  PERC / D-dimer
+                </button>
+              ` : ''}
+            </div>
+          `;
+          subNav.innerHTML = renderMobileSubTabs([
+            { id: 'dvt', label: "Wells' DVT", accent: 'blue' },
+            { id: 'pe', label: "Wells' PE", accent: 'blue' },
+            { id: 'result', label: '診斷流程判讀', accent: 'slate' }
+          ], sub);
+        }
+
+        // 2. Stage Content (Zero-Scroll Compact 2-Column Layout)
+        if (sub === 'result') {
+          stage.innerHTML = `<div class="space-y-2">${renderDashboardHTML(true)}</div>`;
+        } else if (tab === 'afib' && sub === 'thromb') {
+          stage.innerHTML = `
+            <div class="space-y-2.5">
+              ${renderSmartSyncBar(true)}
+              <div class="grid grid-cols-12 gap-2">
+                <div class="col-span-5">
+                  ${renderSegmented({
+                    groupId: 'afib_sex', label: '性別', activeVal: state.afib.sex, compact: true,
+                    options: [{ val: 'M', main: '男', sub: '0' }, { val: 'F', main: '女', sub: '+1' }]
+                  })}
+                </div>
+                <div class="col-span-7">
+                  ${renderSegmented({
+                    groupId: 'afib_age', label: '年齡', activeVal: state.afib.age, syncTarget: 'chads_age', compact: true,
+                    options: [{ val: 'lt65', main: '<65', sub: '0' }, { val: '65_74', main: '65-74', sub: '+1' }, { val: 'ge75', main: '≥75', sub: '+2' }]
+                  })}
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                ${AFIB_CHADS_ITEMS.map(item => renderFactorCard({
+                  syncTarget: item.syncKey ? `chads_${item.id}` : '',
+                  code: item.code, label: item.label, shortLabel: item.shortLabel, pts: item.pts,
+                  checked: Boolean(state.afib.chads[item.id]), axis: 'thromb', compact: true,
+                  actionAttr: `data-toggle="afib_chads" data-id="${item.id}"`
+                })).join('')}
+              </div>
+              <button type="button" data-open-modal="crcl"
+                class="w-full py-2 px-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-800/60 text-[11px] font-bold text-blue-700 dark:text-blue-300 flex items-center justify-between">
+                <span>⚡ 輸入年齡/體重/SCr 自動算 CrCl 並核對 DOAC 劑量</span>
+                <span>→</span>
+              </button>
+            </div>
+          `;
+        } else if (tab === 'afib' && sub === 'bleed') {
+          stage.innerHTML = `
+            <div class="space-y-2">
+              ${renderSegmented({
+                groupId: 'afib_bleed_tool', activeVal: state.afib.bleedTool, axis: 'bleed', compact: true,
+                options: [
+                  { val: 'doac', main: 'DOAC Score (2023)' },
+                  { val: 'hasbled', main: 'HAS-BLED (傳統)' }
+                ]
+              })}
+
+              ${state.afib.bleedTool === 'doac' ? `
+                ${renderSegmented({
+                  groupId: 'doac_age', label: '年齡分級 (DOAC Score)', activeVal: state.afib.doacAge, axis: 'bleed', syncTarget: 'doac_age', compact: true,
+                  options: [
+                    { val: 'lt65', main: '<65', sub: '0' }, { val: '65_69', main: '65-69', sub: '+2' },
+                    { val: '70_74', main: '70-74', sub: '+3' }, { val: '75_79', main: '75-79', sub: '+4' },
+                    { val: 'ge80', main: '≥80', sub: '+5' }
+                  ]
+                })}
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${renderSegmented({
+                    groupId: 'doac_crcl', label: 'CrCl (mL/min)', activeVal: state.afib.doacCrCl, axis: 'bleed', syncTarget: 'doac_crcl', compact: true,
+                    options: [{ val: 'gt60', main: '>60', sub: '0' }, { val: '30_60', main: '30-60', sub: '+1' }, { val: 'lt30', main: '<30', sub: '+2' }]
+                  })}
+                  ${renderSegmented({
+                    groupId: 'doac_antiplt', label: '抗血小板併用', activeVal: state.afib.doacAntiplt, axis: 'bleed', compact: true,
+                    options: [{ val: 'none', main: '無', sub: '0' }, { val: 'aspirin', main: 'ASA', sub: '+2' }, { val: 'dapt', main: 'DAPT', sub: '+3' }]
+                  })}
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${DOAC_CHECK_ITEMS.map(item => renderFactorCard({
+                    syncTarget: item.syncKey ? `doac_${item.id}` : '',
+                    label: item.label, shortLabel: item.shortLabel, pts: item.pts,
+                    checked: Boolean(state.afib.doac[item.id]), axis: 'bleed', compact: true,
+                    actionAttr: `data-toggle="afib_doac" data-id="${item.id}"`
+                  })).join('')}
+                </div>
+              ` : `
+                <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                  ${AFIB_HASBLED_ITEMS.map(item => renderFactorCard({
+                    syncTarget: item.syncKey ? `hasbled_${item.id}` : '',
+                    code: item.code, label: item.label, shortLabel: item.shortLabel, pts: item.pts,
+                    checked: Boolean(state.afib.hasbled[item.id]), axis: 'bleed', compact: true,
+                    actionAttr: `data-toggle="afib_hasbled" data-id="${item.id}"`
+                  })).join('')}
+                </div>
+                <div class="text-[10px] text-slate-400 text-center">H 係指未控制高血壓 (SBP &gt;160 mmHg)</div>
+              `}
+            </div>
+          `;
+        } else if (tab === 'inpatient' && sub === 'thromb') {
+          stage.innerHTML = `
+            <div class="space-y-2">
+              ${renderSmartSyncBar(true)}
+              <div class="grid grid-cols-2 gap-1.5">
+                ${PADUA_ITEMS.map(item => renderFactorCard({
+                  syncTarget: item.syncKey ? `padua_${item.id}` : '',
+                  label: item.label, shortLabel: item.shortLabel, pts: item.pts,
+                  checked: Boolean(state.inpatient.padua[item.id]), axis: 'thromb', compact: true,
+                  actionAttr: `data-toggle="padua" data-id="${item.id}"`
+                })).join('')}
+              </div>
+            </div>
+          `;
+        } else if (tab === 'inpatient' && sub === 'bleed') {
+          stage.innerHTML = `
+            <div class="space-y-2">
+              <div class="grid grid-cols-2 gap-1.5">
+                ${renderSegmented({
+                  groupId: 'improve_age', label: '年齡層', activeVal: state.inpatient.improveAge, axis: 'bleed', syncTarget: 'improve_age', compact: true,
+                  options: [{ val: 'lt40', main: '<40', sub: '0' }, { val: '40_84', main: '40-84', sub: '+1.5' }, { val: 'ge85', main: '≥85', sub: '+3.5' }]
+                })}
+                ${renderSegmented({
+                  groupId: 'improve_gfr', label: 'eGFR', activeVal: state.inpatient.improveGfr, axis: 'bleed', compact: true,
+                  options: [{ val: 'ge60', main: '≥60', sub: '0' }, { val: '30_59', main: '30-59', sub: '+1' }, { val: 'lt30', main: '<30', sub: '+2.5' }]
+                })}
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                ${IMPROVE_ITEMS.map(item => renderFactorCard({
+                  syncTarget: item.syncKey ? `improve_${item.id}` : '',
+                  label: item.label, shortLabel: item.shortLabel, pts: item.pts,
+                  checked: Boolean(state.inpatient.improve[item.id]), axis: 'bleed', compact: true,
+                  actionAttr: `data-toggle="improve" data-id="${item.id}"`
+                })).join('')}
+              </div>
+            </div>
+          `;
+        } else if (tab === 'caprini' && sub === 'input') {
+          const r = calcCaprini();
+          const activeGroup = CAPRINI_GROUPS.find(g => g.pts === state.caprini.activeTier) || CAPRINI_GROUPS[0];
+          stage.innerHTML = `
+            <div class="space-y-1.5">
+              ${renderSegmented({
+                groupId: 'caprini_age', label: '年齡分級', activeVal: state.caprini.age, compact: true,
+                options: [
+                  { val: 'lt41', main: '<41歲', sub: '0' }, { val: '41_60', main: '41-60', sub: '+1' },
+                  { val: '61_74', main: '61-74', sub: '+2' }, { val: 'ge75', main: '≥75歲', sub: '+3' }
+                ]
+              })}
+
+              <!-- Point Tier Switcher (Prevents scrolling through 34 items!) -->
+              <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                ${CAPRINI_GROUPS.map(g => {
+                  const active = g.pts === state.caprini.activeTier;
+                  const cnt = r.tierCounts[g.pts];
+                  return `
+                    <button type="button" data-caprini-tier="${g.pts}"
+                      class="py-1 px-1 rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1 ${active ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">
+                      <span>${g.shortTab}</span>
+                      ${cnt > 0 ? `<span class="px-1 rounded-full text-[9px] tabular-nums ${active ? 'bg-white/25 text-white' : 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300'}">${cnt}</span>` : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <div class="grid grid-cols-2 gap-1">
+                ${activeGroup.items.map(item => renderFactorCard({
+                  label: item.label, shortLabel: item.shortLabel, pts: activeGroup.pts,
+                  checked: Boolean(state.caprini.checked[item.id]), axis: 'thromb', compact: true,
+                  actionAttr: `data-toggle="caprini" data-id="${item.id}"`
+                })).join('')}
+              </div>
+            </div>
+          `;
+        } else if (tab === 'wells') {
+          const isDvt = state.wells.mode === 'dvt';
+          const items = isDvt ? WELLS_DVT_ITEMS : WELLS_PE_ITEMS;
+          const bucket = isDvt ? state.wells.dvt : state.wells.pe;
+          stage.innerHTML = `
+            <div class="space-y-2">
+              <div class="grid grid-cols-2 gap-1.5">
+                ${items.map(item => renderFactorCard({
+                  label: item.label, shortLabel: item.shortLabel, pts: item.pts,
+                  checked: Boolean(bucket[item.id]), axis: item.pts < 0 ? 'bleed' : 'thromb', compact: true,
+                  actionAttr: `data-toggle="wells_${state.wells.mode}" data-id="${item.id}"`
+                })).join('')}
+              </div>
+              ${!isDvt ? `
+                <button type="button" data-open-modal="perc"
+                  class="w-full py-2 px-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-800/60 text-[11px] font-bold text-blue-700 dark:text-blue-300 flex items-center justify-between">
+                  <span>🩺 開啟 PERC Rule 8 項排除與年齡校正 D-dimer</span>
+                  <span>→</span>
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        // 3. Compact Fixed Bottom Action Dock
+        if (sub === 'result') {
+          dock.innerHTML = renderEmrFooter(true);
+        } else {
+          let nextSub = 'result';
+          let nextText = '完整判讀與建議 →';
+          if ((tab === 'afib' || tab === 'inpatient') && sub === 'thromb') {
+            nextSub = 'bleed';
+            nextText = '下一步：出血風險 →';
+          }
+          dock.innerHTML = `
+            <div class="flex items-center gap-2">
+              <button type="button" data-action="copy-emr"
+                class="shrink-0 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2" />
+                </svg>
+                <span>複製病歷</span>
+              </button>
+              <button type="button" data-mobile-sub="${nextSub}"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors">
+                ${nextText}
+              </button>
+            </div>
+          `;
+        }
+      }
+
+      function renderMobileSubTabs(tabs, activeId) {
+        return `
+          <div class="seg-track bg-slate-200/75 dark:bg-slate-900 border-slate-200/90 dark:border-slate-800"
+               style="grid-template-columns: repeat(${tabs.length}, minmax(0, 1fr));">
+            ${tabs.map(t => {
+              const active = t.id === activeId;
+              const activeCls = t.accent === 'rose'
+                ? 'bg-rose-600 text-white shadow-xs'
+                : (t.accent === 'blue' ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-900 dark:bg-indigo-600 text-white shadow-xs');
+              return `
+                <button type="button" data-mobile-sub="${t.id}"
+                  class="seg-btn py-1.5 px-1.5 text-[11px] font-bold truncate ${active ? activeCls : 'text-slate-600 dark:text-slate-400'}">
+                  ${t.label}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      /* ----------------------------------------------------------------------
+         9. MODALS RENDERING (CrCl/DOAC, History/Presets, PERC/D-dimer, Info)
+         ---------------------------------------------------------------------- */
+      function openModal(type) {
+        state.activeModal = type;
+        renderModalContent();
+        const backdrop = document.getElementById('modalBackdrop');
+        const dialog = document.getElementById('modalDialog');
+        backdrop.classList.remove('opacity-0', 'pointer-events-none');
+        dialog.classList.remove('translate-y-6', 'sm:scale-95');
+      }
+
+      function closeModal() {
+        state.activeModal = null;
+        const backdrop = document.getElementById('modalBackdrop');
+        const dialog = document.getElementById('modalDialog');
+        backdrop.classList.add('opacity-0', 'pointer-events-none');
+        dialog.classList.add('translate-y-6', 'sm:scale-95');
+      }
+
+      function renderModalContent() {
+        const titleEl = document.getElementById('modalTitle');
+        const bodyEl = document.getElementById('modalBody');
+        if (!titleEl || !bodyEl || !state.activeModal) return;
+
+        if (state.activeModal === 'crcl') {
+          titleEl.textContent = 'Cockcroft-Gault CrCl 計算與 DOAC 劑量速查 (NVAF)';
+          const c = state.crclTool;
+          bodyEl.innerHTML = `
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">生理性別</label>
+                <div class="seg-track bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700" style="grid-template-columns:1fr 1fr;">
+                  <button type="button" data-crcl-sex="M" class="seg-btn py-1.5 text-xs font-bold ${c.sex === 'M' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300'}">男</button>
+                  <button type="button" data-crcl-sex="F" class="seg-btn py-1.5 text-xs font-bold ${c.sex === 'F' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300'}">女</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">年齡 (歲)</label>
+                <input type="number" min="18" max="120" step="1" data-crcl-input="age" value="${c.age}"
+                  class="w-full px-3 py-1.5 rounded-xl text-sm font-bold tabular-nums bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">體重 (kg)</label>
+                <input type="number" min="25" max="250" step="0.5" data-crcl-input="weight" value="${c.weight}"
+                  class="w-full px-3 py-1.5 rounded-xl text-sm font-bold tabular-nums bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">SCr (mg/dL)</label>
+                <input type="number" min="0.2" max="15" step="0.05" data-crcl-input="scr" value="${c.scr}"
+                  class="w-full px-3 py-1.5 rounded-xl text-sm font-bold tabular-nums bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">身高 (cm, 算BMI)</label>
+                <input type="number" min="100" max="220" step="1" data-crcl-input="height" value="${c.height}"
+                  class="w-full px-3 py-1.5 rounded-xl text-sm font-bold tabular-nums bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+              </div>
+              <div class="flex items-end">
+                <button type="button" data-action="toggle-pgp"
+                  class="w-full py-2 px-2.5 rounded-xl border text-[11px] font-bold transition-colors ${c.pgpInhibitor ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 text-amber-800 dark:text-amber-300' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
+                  ${c.pgpInhibitor ? '✓ 併用強效 P-gp 抑制劑' : '併用強效 P-gp 抑制劑?'}
+                </button>
+              </div>
+            </div>
+            <div id="crclResultSlot" class="space-y-3"></div>
+          `;
+          updateCrClResultSlot();
+        } else if (state.activeModal === 'perc') {
+          titleEl.textContent = 'PERC Rule 8 項排除 & 年齡校正 D-dimer';
+          const r = calcWells();
+          bodyEl.innerHTML = `
+            <div class="p-3.5 rounded-xl bg-blue-50/75 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/70 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-bold text-blue-900 dark:text-blue-200">年齡校正 D-dimer 閾值 (Age &gt;50: Age × 10)</div>
+                <div id="ddimerOutput" class="text-sm font-extrabold text-blue-700 dark:text-blue-300 tabular-nums mt-0.5">${r.ddimerCutoff} μg/L FEU</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-xs text-slate-500">年齡</span>
+                <input type="number" min="18" max="115" id="inputDdimerAge" value="${state.wells.ddimerAge}"
+                  class="w-16 px-2 py-1.5 rounded-lg text-sm font-bold tabular-nums bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-700 text-slate-900 dark:text-white text-center" />
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800 dark:text-slate-100">PERC Rule (適用於低臨床機率 Wells' PE &lt;2)</span>
+                <span id="percStatusBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.percCount === 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'}">
+                  ${r.percCount === 0 ? 'PERC 陰性 (可排除 PE)' : `陽性 (${r.percCount}/8) · 無法排除`}
+                </span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${PERC_ITEMS.map(item => renderFactorCard({
+                  label: item.label, pts: 1, checked: Boolean(state.wells.perc[item.id]), axis: 'thromb',
+                  actionAttr: `data-toggle-perc="${item.id}"`
+                })).join('')}
+              </div>
+            </div>
+          `;
+        } else if (state.activeModal === 'history') {
+          titleEl.textContent = '典型臨床案例範本與近期評估紀錄';
+          bodyEl.innerHTML = `
+            <div class="space-y-2">
+              <div class="text-xs font-bold text-slate-700 dark:text-slate-200">一鍵載入教學 / 測試範本</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button type="button" data-load-preset="afib_elderly" class="p-3 rounded-xl text-left bg-blue-50/70 hover:bg-blue-100/70 dark:bg-blue-950/35 dark:hover:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 transition-colors">
+                  <div class="text-xs font-bold text-blue-800 dark:text-blue-200">高齡 AFib 合併腎衰</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">78歲女性、HTN/DM/中風史、CrCl 42</div>
+                </button>
+                <button type="button" data-load-preset="inpatient_ca" class="p-3 rounded-xl text-left bg-amber-50/70 hover:bg-amber-100/70 dark:bg-amber-950/35 dark:hover:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 transition-colors">
+                  <div class="text-xs font-bold text-amber-800 dark:text-amber-200">癌症臥床合併潰瘍</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Padua 高 VTE × IMPROVE 高出血</div>
+                </button>
+                <button type="button" data-load-preset="wells_pe_case" class="p-3 rounded-xl text-left bg-rose-50/70 hover:bg-rose-100/70 dark:bg-rose-950/35 dark:hover:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 transition-colors">
+                  <div class="text-xs font-bold text-rose-800 dark:text-rose-200">急診疑似肺栓塞</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">術後喘、HR 112、單腳腫脹</div>
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700 dark:text-slate-200">本機暫存評估紀錄 (最多保留 8 筆，不含個資)</span>
+                ${state.history.length > 0 ? `<button type="button" data-action="clear-history" class="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline">清除全部</button>` : ''}
+              </div>
+              ${state.history.length === 0 ? `
+                <div class="py-6 text-center text-xs text-slate-400 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+                  尚無暫存紀錄。於判讀區點擊書籤圖示即可快速暫存評估結果。
+                </div>
+              ` : `
+                <div class="space-y-2">
+                  ${state.history.map((item, idx) => `
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${item.title}</div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${item.summary} · ${item.time}</div>
+                      </div>
+                      <button type="button" data-copy-history="${idx}" class="shrink-0 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-slate-800">
+                        複製摘要
+                      </button>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          `;
+        } else if (state.activeModal === 'info') {
+          titleEl.textContent = '實證文獻來源與臨床免責聲明';
+          bodyEl.innerHTML = `
+            <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3.5 space-y-2">
+              <div class="text-xs font-bold text-slate-800 dark:text-slate-100">實證文獻來源 (Evidence-Based References)</div>
+              <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc list-inside leading-relaxed">
+                <li><strong>DOAC Score (2023):</strong> Aggarwal R, Ruff CT, et al. <em>Circulation</em>. 2023;148(19):1425-1437.</li>
+                <li><strong>CHA₂DS₂-VASc / CHA₂DS₂-VA:</strong> Lip GY et al. <em>Chest</em> 2010; Friberg L et al. <em>EHJ</em> 2012; 2023 ACC/AHA &amp; 2024 ESC AFib Guidelines.</li>
+                <li><strong>HAS-BLED:</strong> Pisters R et al. <em>Chest</em> 2010;138(5):1093-1100.</li>
+                <li><strong>Padua &amp; IMPROVE:</strong> Barbar S et al. <em>JTH</em> 2010; Decousus H et al. <em>Chest</em> 2011.</li>
+                <li><strong>Caprini &amp; Wells' &amp; PERC:</strong> Caprini JA 2005; CHEST 2012; Wells PS <em>NEJM</em> 2003; Kline JA <em>JTH</em> 2004 (PERC).</li>
+              </ul>
+            </div>
+            <div class="rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 p-3.5 space-y-1.5">
+              <div class="text-xs font-bold text-amber-900 dark:text-amber-300">⚠️ 臨床決策輔助免責聲明</div>
+              <p class="text-xs text-amber-950/80 dark:text-amber-200/80 leading-relaxed">
+                本工具依據國際實證臨床指引、發表文獻與台灣常見抗凝血藥品仿單建置，僅供醫師、藥師與醫療專業人員作為風險分層與臨床溝通之輔助參考，<strong>不可取代臨床專業人員針對個別病人共病、腎肝功能動態變化、交互作用與禁忌症之綜合判斷</strong>。
+              </p>
+            </div>
+          `;
+        }
+      }
+
+      function updateCrClResultSlot() {
+        const slot = document.getElementById('crclResultSlot');
+        if (!slot) return;
+        const { crcl, bmi, drugs } = calcCrClData();
+        if (crcl === null) {
+          slot.innerHTML = `<div class="text-xs text-slate-400 text-center py-3">請輸入完整年齡、體重與 SCr 數值</div>`;
+          return;
+        }
+        slot.innerHTML = `
+          <div class="p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/70 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-4 tabular-nums">
+              <div>
+                <div class="text-[10px] font-bold text-blue-700 dark:text-blue-300">Cockcroft-Gault CrCl</div>
+                <div class="text-xl font-extrabold text-blue-700 dark:text-blue-300 leading-tight">${crcl.toFixed(1)} <span class="text-xs font-semibold">mL/min</span></div>
+              </div>
+              ${bmi !== null ? `
+                <div class="pl-3 border-l border-blue-200 dark:border-blue-800">
+                  <div class="text-[10px] font-bold text-slate-500 dark:text-slate-400">BMI</div>
+                  <div class="text-base font-extrabold ${bmi < 18.5 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100'} leading-tight">${bmi.toFixed(1)}</div>
+                </div>
+              ` : ''}
+            </div>
+            <button type="button" data-action="apply-crcl-to-afib"
+              class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer">
+              一鍵套用至 AFib 量表 ✓
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${drugs.map(d => {
+              const badgeCls = d.status === 'avoid'
+                ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300'
+                : (d.status === 'reduced' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300' : (d.status === 'warn' ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300'));
+              return `
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-xs font-bold text-slate-900 dark:text-white">${d.name}</span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold tabular-nums ${badgeCls}">${d.dose}</span>
+                  </div>
+                  <div class="text-[10px] text-slate-400">${d.brand}</div>
+                  <div class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">${d.note}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      /* ----------------------------------------------------------------------
+         10. EMR NOTE BUILDER (Chinese Detailed & English Concise SOAP)
+         ---------------------------------------------------------------------- */
+      function buildEmrNote() {
+        const dateStr = new Date().toLocaleDateString('zh-TW');
+        const isEn = state.emrLang === 'en';
+
+        if (state.activeTab === 'afib') {
+          const r = calcAfib();
+          if (isEn) {
+            return [
+              `[AFib Stroke & Bleeding Risk | ${dateStr}]`,
+              `- CHA2DS2-VASc: ${r.chads} (CHA2DS2-VA: ${r.chadsVa}; Annual stroke risk ${r.chadsRisk}) [${r.chadsFactors.join(', ') || 'None'}]`,
+              `- DOAC Score (2023): ${r.doacCapped}${r.doacRaw > 10 ? ` (raw ${r.doacRaw}, capped 10)` : ''} - ${r.doacTier.en} (${r.doacTier.rate}/yr) [${r.doacFactors.join(', ') || 'None'}]`,
+              `- HAS-BLED: ${r.hasbled} (${r.hasbledRisk}/yr) [${r.hasbledFactors.join(', ') || 'None'}]`,
+              `- Plan: ${r.oacLevel === 'high' ? 'Recommend OAC (DOAC preferred, Class I)' : r.oacLevel === 'mod' ? 'Consider OAC via SDM (Class IIa)' : 'No OAC indicated (Class III)'}. Address modifiable bleeding risks${r.modifiableList.length ? ` (${r.modifiableList.join(', ')})` : ''}; verify renal DOAC dosing.`
+            ].join('\n');
+          }
+          return [
+            `[AFib 栓塞與出血風險評估 | ${dateStr}]`,
+            `- CHA2DS2-VASc: ${r.chads} 分 (CHA2DS2-VA: ${r.chadsVa} 分；年化中風風險 ${r.chadsRisk})`,
+            `  因子：${r.chadsFactors.join('、') || '無'}`,
+            `- DOAC Score (2023): ${r.doacCapped} 分${r.doacRaw > 10 ? ` (原始 ${r.doacRaw} 分，上限計 10 分)` : ''} — ${r.doacTier.label} (年嚴重出血 ${r.doacTier.rate})`,
+            `  因子：${r.doacFactors.join('、') || '無'}`,
+            `- HAS-BLED: ${r.hasbled} 分 (${r.bleedLevelLabel}；年化大出血 ${r.hasbledRisk})`,
+            `  因子：${r.hasbledFactors.join('、') || '無'}`,
+            `- 臨床與藥事建議：${r.oacTitle} (${r.oacClass})。高出血分非停藥絕對禁忌，建議修正可逆因子${r.modifiableList.length ? `（${r.modifiableList.join('、')}）` : ''}、評估加開 PPI 護胃並依 CrCl/體重/年齡核對 DOAC 劑量。`
+          ].join('\n');
+        } else if (state.activeTab === 'inpatient') {
+          const r = calcInpatient();
+          if (isEn) {
+            return [
+              `[Inpatient Medical VTE/Bleeding Assessment | ${dateStr}]`,
+              `- Padua Score: ${r.padua} (${r.paduaHigh ? 'High VTE risk ~11%' : 'Low VTE risk ~0.3%'}) [${r.paduaFactors.join(', ') || 'None'}]`,
+              `- IMPROVE Bleeding: ${r.improve} (${r.improveHigh ? 'High bleed risk ~4.1%' : 'Low bleed risk ~0.4%'}) [${r.improveFactors.join(', ') || 'None'}]`,
+              `- Plan: ${!r.paduaHigh ? 'Early ambulation; no routine pharmacologic prophylaxis.' : !r.improveHigh ? 'Pharmacologic VTE prophylaxis (LMWH/UFH/Fondaparinux).' : 'Mechanical prophylaxis (IPC/GCS) preferred due to high bleeding risk.'}`
+            ].join('\n');
+          }
+          return [
+            `[住院內科 VTE 與出血風險評估 | ${dateStr}]`,
+            `- Padua Score: ${r.padua} 分 (${r.paduaHigh ? '高風險 ~11.0%' : '低風險 ~0.3%'})`,
+            `  因子：${r.paduaFactors.join('、') || '無'}`,
+            `- IMPROVE Bleeding: ${r.improve} 分 (${r.improveHigh ? '高出血風險 ~4.1%' : '低出血風險 ~0.4%'})`,
+            `  因子：${r.improveFactors.join('、') || '無'}`,
+            `- 預防建議：${r.matrixTitle}。${r.matrixDesc}`
+          ].join('\n');
+        } else if (state.activeTab === 'caprini') {
+          const r = calcCaprini();
+          if (isEn) {
+            return [
+              `[Surgical Caprini VTE Assessment | ${dateStr}]`,
+              `- Caprini Score: ${r.score} (${r.tier}, est. VTE ${r.rate}) [${r.factors.join(', ') || 'None'}]`,
+              `- Plan: ${r.score >= 5 ? 'Pharmacologic (LMWH/LDUH) + mechanical (IPC/GCS); consider 4-wk extended prophylaxis for cancer abdominal/pelvic surgery.' : r.score >= 3 ? 'LMWH/LDUH or IPC.' : r.score >= 1 ? 'Mechanical prophylaxis (IPC) + early ambulation.' : 'Early ambulation only.'}`
+            ].join('\n');
+          }
+          return [
+            `[外科手術 Caprini VTE 風險評估 | ${dateStr}]`,
+            `- Caprini Score: ${r.score} 分 (${r.tier}，預估 VTE ${r.rate})`,
+            `  因子：${r.factors.join('、') || '無'}`,
+            `- 預防建議：${r.rec}`
+          ].join('\n');
+        } else {
+          const r = calcWells();
+          if (isEn) {
+            return [
+              `[Acute VTE - ${r.isDvt ? "Wells' DVT" : "Wells' PE"} | ${dateStr}]`,
+              `- Score: ${r.score} | 2-Tier: ${r.twoTier} | 3-Tier: ${r.threeTier}`,
+              `- Criteria: ${r.factors.join(', ') || 'None'}`,
+              !r.isDvt ? `- PERC: ${r.percCount}/8 | Age-adjusted D-dimer cutoff: ${r.ddimerCutoff} ug/L FEU` : null,
+              `- Plan: ${r.workflow}`
+            ].filter(Boolean).join('\n');
+          }
+          return [
+            `[急性血栓 ${r.isDvt ? "Wells' DVT" : "Wells' PE"} 評估 | ${dateStr}]`,
+            `- 分數：${r.score} 分 | 兩層法：${r.twoTier} | 三層法：${r.threeTier}`,
+            `  符合項：${r.factors.join('、') || '無'}`,
+            !r.isDvt ? `- PERC Rule：${r.percCount}/8 項陽性 | 年齡校正 D-dimer 閾值：${r.ddimerCutoff} μg/L FEU` : null,
+            `- 建議流程：${r.workflow}`
+          ].filter(Boolean).join('\n');
+        }
+      }
+
+      async function copyToClipboard(text, btnEl) {
+        let copied = false;
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          } catch (e) {}
+        }
+        if (!copied) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.cssText = 'position:fixed;top:-9999px;opacity:0;';
+            document.body.appendChild(ta);
+            ta.select();
+            copied = document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch (e) {}
+        }
+        if (copied) {
+          if (btnEl) {
+            const orig = btnEl.innerHTML;
+            btnEl.innerHTML = `<svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg><span>已複製</span>`;
+            setTimeout(() => { btnEl.innerHTML = orig; }, 1600);
+          }
+          showToast('已複製結構化病歷摘要 (EMR Note)');
+        } else {
+          showToast('複製失敗，請手動選取', true);
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         11. HISTORY & PRESETS
+         ---------------------------------------------------------------------- */
+      function loadHistoryFromStorage() {
+        try {
+          const raw = localStorage.getItem('tb_calc_history_v2');
+          if (raw) state.history = JSON.parse(raw);
+        } catch (e) { state.history = []; }
+        updateHistoryBadge();
+      }
+
+      function saveCurrentToHistory() {
+        const time = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+        let title = '', summary = '';
+        if (state.activeTab === 'afib') {
+          const r = calcAfib();
+          title = `AFib · CHA₂DS₂-VASc ${r.chads} / DOAC ${r.doacCapped}`;
+          summary = `HAS-BLED ${r.hasbled} · ${r.oacClass}`;
+        } else if (state.activeTab === 'inpatient') {
+          const r = calcInpatient();
+          title = `住院內科 · Padua ${r.padua} / IMPROVE ${r.improve}`;
+          summary = r.matrixTitle;
+        } else if (state.activeTab === 'caprini') {
+          const r = calcCaprini();
+          title = `Caprini 外科 · ${r.score} 分 (${r.tier})`;
+          summary = `預估 VTE ${r.rate}`;
+        } else {
+          const r = calcWells();
+          title = `${r.isDvt ? "Wells' DVT" : "Wells' PE"} · ${r.score} 分`;
+          summary = r.twoTier;
+        }
+        state.history.unshift({ title, summary, time, note: buildEmrNote() });
+        state.history = state.history.slice(0, 8);
+        try { localStorage.setItem('tb_calc_history_v2', JSON.stringify(state.history)); } catch (e) {}
+        updateHistoryBadge();
+        showToast('已暫存本次評估至紀錄');
+      }
+
+      function updateHistoryBadge() {
+        const badge = document.getElementById('historyCountBadge');
+        if (!badge) return;
+        if (state.history.length > 0) {
+          badge.textContent = String(state.history.length);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      function applyPreset(id) {
+        if (id === 'afib_elderly') {
+          state.activeTab = 'afib';
+          state.mobileSubTab.afib = 'result';
+          state.afib = {
+            bleedTool: 'doac', sex: 'F', age: 'ge75',
+            chads: { h: true, d: true, s2: true },
+            doacAge: '75_79', doacAgeHint: '', doacCrCl: '30_60', doacAntiplt: 'aspirin',
+            doac: { htn: true, dm: true, stroke: true },
+            hasbled: { h: true, s: true, e: true, d_meds: true }
+          };
+          showToast('已載入：高齡 AFib 合併腎功能不全案例');
+        } else if (id === 'inpatient_ca') {
+          state.activeTab = 'inpatient';
+          state.mobileSubTab.inpatient = 'result';
+          state.inpatient = {
+            padua: { cancer: true, mobility: true, age70: true },
+            improveAge: '40_84', improveGfr: '30_59',
+            improve: { ulcer: true, cancer: true, male: true }
+          };
+          showToast('已載入：癌症臥床合併活動性潰瘍案例');
+        } else if (id === 'wells_pe_case') {
+          state.activeTab = 'wells';
+          state.mobileSubTab.wells = 'result';
+          state.wells.mode = 'pe';
+          state.wells.pe = { pe_dvt: true, pe_hr: true, pe_immob: true };
+          showToast('已載入：急診疑似肺栓塞案例');
+        }
+        closeModal();
+        renderAll();
+      }
+
+      /* ----------------------------------------------------------------------
+         12. MASTER RENDER & TOAST
+         ---------------------------------------------------------------------- */
+      function updateMainTabsUI() {
+        document.querySelectorAll('.main-tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === state.activeTab;
+          btn.className = `main-tab-btn min-w-0 px-1.5 sm:px-3 py-1.5 lg:py-2.5 rounded-xl text-center transition-all cursor-pointer ${
+            active
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`;
+        });
+      }
+
+      function renderAll() {
+        updateMainTabsUI();
+        renderDesktopLeftPanel();
+        const desktopDash = document.getElementById('desktopDashboard');
+        if (desktopDash) desktopDash.innerHTML = renderDashboardHTML(false);
+        renderMobileOnePage();
+      }
+
+      function showToast(message, isError = false) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-3.5 py-2 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transform translate-x-4 opacity-0 transition-all duration-200 ${
+          isError ? 'bg-rose-600 text-white' : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+        }`;
+        toast.innerHTML = `<svg class="w-3.5 h-3.5 shrink-0 ${isError ? '' : 'text-emerald-400 dark:text-emerald-600'}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg><span>${message}</span>`;
+        container.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.remove('translate-x-4', 'opacity-0'));
+        setTimeout(() => {
+          toast.classList.add('translate-x-4', 'opacity-0');
+          setTimeout(() => toast.remove(), 220);
+        }, 2200);
+      }
+
+      /* ----------------------------------------------------------------------
+         13. EVENT DELEGATION (IME-Safe, Zero Duplicate Listeners)
+         ---------------------------------------------------------------------- */
+      document.addEventListener('pointermove', (e) => {
+        const card = e.target.closest('.factor-card');
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+      });
+
+      document.addEventListener('click', (e) => {
+        // Main Tab Switch
+        const tabBtn = e.target.closest('.main-tab-btn');
+        if (tabBtn) {
+          state.activeTab = tabBtn.dataset.tab;
+          renderAll();
+          return;
+        }
+
+        // Mobile Sub-Tab Switch
+        const subBtn = e.target.closest('[data-mobile-sub]');
+        if (subBtn) {
+          const nextSub = subBtn.dataset.mobileSub;
+          state.mobileSubTab[state.activeTab] = nextSub;
+          if (state.activeTab === 'wells' && (nextSub === 'dvt' || nextSub === 'pe')) {
+            state.wells.mode = nextSub;
+          }
+          renderAll();
+          const stage = document.getElementById('mobileStage');
+          if (stage) stage.scrollTop = 0;
+          return;
+        }
+
+        // Caprini Mobile Tier Switch
+        const tierBtn = e.target.closest('[data-caprini-tier]');
+        if (tierBtn) {
+          state.caprini.activeTier = Number(tierBtn.dataset.capriniTier);
+          renderMobileOnePage();
+          return;
+        }
+
+        // Smart Sync Toggle
+        if (e.target.closest('[data-action="toggle-sync"]')) {
+          state.smartSync = !state.smartSync;
+          renderAll();
+          showToast(state.smartSync ? '已開啟共用因子智慧連動' : '已關閉共用因子智慧連動');
+          return;
+        }
+
+        // Parallel Bleeding Scale Switch
+        const switchBleed = e.target.closest('[data-switch-bleed-tool]');
+        if (switchBleed) {
+          state.afib.bleedTool = switchBleed.dataset.switchBleedTool;
+          renderAll();
+          return;
+        }
+
+        // Segmented Control Selection
+        const segBtn = e.target.closest('[data-seg-set]');
+        if (segBtn) {
+          const group = segBtn.dataset.segSet;
+          const val = segBtn.dataset.val;
+          if (group === 'afib_sex') state.afib.sex = val;
+          else if (group === 'afib_bleed_tool') state.afib.bleedTool = val;
+          else if (group === 'afib_age') { state.afib.age = val; handleSmartSync('afib_chads_age', 'age', val); }
+          else if (group === 'doac_age') { state.afib.doacAge = val; handleSmartSync('afib_doac_age', 'age', val); }
+          else if (group === 'doac_crcl') { state.afib.doacCrCl = val; handleSmartSync('afib_doac_crcl', 'crcl', val); }
+          else if (group === 'doac_antiplt') { state.afib.doacAntiplt = val; handleSmartSync('afib_doac_antiplt', 'antiplt', val); }
+          else if (group === 'improve_age') { state.inpatient.improveAge = val; handleSmartSync('improve_age', 'age', val); }
+          else if (group === 'improve_gfr') state.inpatient.improveGfr = val;
+          else if (group === 'caprini_age') state.caprini.age = val;
+          else if (group === 'wells_mode') {
+            state.wells.mode = val;
+            if (state.mobileSubTab.wells !== 'result') state.mobileSubTab.wells = val;
+          }
+          renderAll();
+          return;
+        }
+
+        // Factor Card Toggles
+        const toggleCard = e.target.closest('[data-toggle]');
+        if (toggleCard) {
+          const type = toggleCard.dataset.toggle;
+          const id = toggleCard.dataset.id;
+          let nextVal = false;
+          if (type === 'afib_chads') { nextVal = !state.afib.chads[id]; state.afib.chads[id] = nextVal; handleSmartSync('afib_chads_item', id, nextVal); }
+          else if (type === 'afib_doac') { nextVal = !state.afib.doac[id]; state.afib.doac[id] = nextVal; handleSmartSync('afib_doac_item', id, nextVal); }
+          else if (type === 'afib_hasbled') { nextVal = !state.afib.hasbled[id]; state.afib.hasbled[id] = nextVal; handleSmartSync('afib_hasbled_item', id, nextVal); }
+          else if (type === 'padua') { nextVal = !state.inpatient.padua[id]; state.inpatient.padua[id] = nextVal; handleSmartSync('padua_item', id, nextVal); }
+          else if (type === 'improve') { nextVal = !state.inpatient.improve[id]; state.inpatient.improve[id] = nextVal; handleSmartSync('improve_item', id, nextVal); }
+          else if (type === 'caprini') { state.caprini.checked[id] = !state.caprini.checked[id]; }
+          else if (type === 'wells_dvt') { state.wells.dvt[id] = !state.wells.dvt[id]; }
+          else if (type === 'wells_pe') { state.wells.pe[id] = !state.wells.pe[id]; }
+          renderAll();
+          return;
+        }
+
+        // Desktop Caprini Group Collapse
+        const capGrp = e.target.closest('[data-caprini-group]');
+        if (capGrp) {
+          const pts = Number(capGrp.dataset.capriniGroup);
+          state.caprini.collapsed[pts] = !state.caprini.collapsed[pts];
+          renderDesktopCapriniInner();
+          return;
+        }
+
+        if (e.target.closest('#btnDesktopCapriniFilter')) {
+          state.caprini.onlySelected = !state.caprini.onlySelected;
+          renderDesktopCapriniInner();
+          return;
+        }
+
+        if (e.target.closest('#btnDesktopClearCapriniSearch')) {
+          state.caprini.searchQuery = '';
+          const inp = document.getElementById('desktopCapriniSearch');
+          if (inp) { inp.value = ''; inp.focus(); }
+          renderDesktopCapriniInner();
+          return;
+        }
+
+        // EMR Language Toggle
+        const langBtn = e.target.closest('[data-emr-lang]');
+        if (langBtn) {
+          state.emrLang = langBtn.dataset.emrLang;
+          renderAll();
+          return;
+        }
+
+        // Copy EMR Note
+        const copyBtn = e.target.closest('[data-action="copy-emr"]');
+        if (copyBtn) {
+          copyToClipboard(buildEmrNote(), copyBtn);
+          return;
+        }
+
+        // Save to History
+        if (e.target.closest('[data-action="save-history"]')) {
+          saveCurrentToHistory();
+          return;
+        }
+
+        // Open Modals
+        const openModalBtn = e.target.closest('[data-open-modal]');
+        if (openModalBtn) {
+          openModal(openModalBtn.dataset.openModal);
+          return;
+        }
+
+        // CrCl Modal Interactions
+        const crclSex = e.target.closest('[data-crcl-sex]');
+        if (crclSex) {
+          state.crclTool.sex = crclSex.dataset.crclSex;
+          renderModalContent();
+          return;
+        }
+        if (e.target.closest('[data-action="toggle-pgp"]')) {
+          state.crclTool.pgpInhibitor = !state.crclTool.pgpInhibitor;
+          renderModalContent();
+          return;
+        }
+        if (e.target.closest('[data-action="apply-crcl-to-afib"]')) {
+          const { crcl, bmi } = calcCrClData();
+          const a = Number(state.crclTool.age) || 0;
+          const s = Number(state.crclTool.scr) || 0;
+          state.activeTab = 'afib';
+          state.afib.sex = state.crclTool.sex;
+          state.afib.age = a >= 75 ? 'ge75' : (a >= 65 ? '65_74' : 'lt65');
+          state.afib.doacAge = a >= 80 ? 'ge80' : (a >= 75 ? '75_79' : (a >= 70 ? '70_74' : (a >= 65 ? '65_69' : 'lt65')));
+          state.afib.doacAgeHint = '';
+          state.afib.hasbled.e = a > 65;
+          if (crcl !== null) {
+            state.afib.doacCrCl = crcl < 30 ? 'lt30' : (crcl <= 60 ? '30_60' : 'gt60');
+          }
+          state.afib.hasbled.a_renal = s > 2.26;
+          if (bmi !== null) state.afib.doac.underweight = bmi < 18.5;
+          closeModal();
+          renderAll();
+          showToast('已將性別、年齡、CrCl 與 BMI 套用至 AFib 量表');
+          return;
+        }
+
+        // PERC Modal Interactions
+        const percBtn = e.target.closest('[data-toggle-perc]');
+        if (percBtn) {
+          const id = percBtn.dataset.togglePerc;
+          state.wells.perc[id] = !state.wells.perc[id];
+          renderModalContent();
+          renderAll();
+          return;
+        }
+
+        // History / Presets Modal Interactions
+        const presetBtn = e.target.closest('[data-load-preset]');
+        if (presetBtn) {
+          applyPreset(presetBtn.dataset.loadPreset);
+          return;
+        }
+        const copyHistBtn = e.target.closest('[data-copy-history]');
+        if (copyHistBtn) {
+          const item = state.history[Number(copyHistBtn.dataset.copyHistory)];
+          if (item) copyToClipboard(item.note, copyHistBtn);
+          return;
+        }
+        if (e.target.closest('[data-action="clear-history"]')) {
+          state.history = [];
+          try { localStorage.removeItem('tb_calc_history_v2'); } catch (e) {}
+          updateHistoryBadge();
+          renderModalContent();
+          showToast('已清除暫存紀錄');
+          return;
+        }
+      });
+
+      // Live Input Events (IME-Safe partial updates!)
+      document.addEventListener('input', (e) => {
+        if (!e.target) return;
+        if (e.target.id === 'desktopCapriniSearch') {
+          state.caprini.searchQuery = e.target.value;
+          renderDesktopCapriniInner();
+        } else if (e.target.dataset.crclInput) {
+          state.crclTool[e.target.dataset.crclInput] = e.target.value;
+          updateCrClResultSlot();
+        } else if (e.target.id === 'inputDdimerAge') {
+          state.wells.ddimerAge = e.target.value;
+          const r = calcWells();
+          const out = document.getElementById('ddimerOutput');
+          if (out) out.textContent = `${r.ddimerCutoff} μg/L FEU`;
+          renderAll();
+        }
+      });
+
+      // Header Buttons
+      document.getElementById('btnOpenCrClModal').addEventListener('click', () => openModal('crcl'));
+      document.getElementById('btnOpenHistoryModal').addEventListener('click', () => openModal('history'));
+      document.getElementById('btnOpenInfoModal').addEventListener('click', () => openModal('info'));
+      document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+      document.getElementById('modalBackdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'modalBackdrop') closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.activeModal) closeModal();
+      });
+
+      // Reset Module
+      document.getElementById('btnResetModule').addEventListener('click', () => {
+        if (state.activeTab === 'afib') {
+          state.afib = {
+            bleedTool: state.afib.bleedTool, sex: 'M', age: 'lt65', chads: {},
+            doacAge: 'lt65', doacAgeHint: '', doacCrCl: 'gt60', doacAntiplt: 'none', doac: {}, hasbled: {}
+          };
+        } else if (state.activeTab === 'inpatient') {
+          state.inpatient = { padua: {}, improveAge: 'lt40', improveGfr: 'ge60', improve: {} };
+        } else if (state.activeTab === 'caprini') {
+          state.caprini.age = 'lt41';
+          state.caprini.checked = {};
+          state.caprini.onlySelected = false;
+          state.caprini.searchQuery = '';
+          const inp = document.getElementById('desktopCapriniSearch');
+          if (inp) inp.value = '';
+        } else if (state.activeTab === 'wells') {
+          state.wells.dvt = {};
+          state.wells.pe = {};
+          state.wells.perc = {};
+        }
+        renderAll();
+        showToast('已重設本頁評估項目');
+      });
+
+      // Theme Toggle
+      function applyTheme(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+      }
+      document.getElementById('btnThemeToggle').addEventListener('click', () => {
+        const isDark = !document.documentElement.classList.contains('dark');
+        applyTheme(isDark);
+        try { localStorage.setItem('tb_calc_dark', isDark ? '1' : '0'); } catch (e) {}
+      });
+
+      // Boot
+      function boot() {
+        try {
+          if (localStorage.getItem('tb_calc_dark') === '1') applyTheme(true);
+        } catch (e) {}
+        loadHistoryFromStorage();
+        renderAll();
+      }
+      if (document.readyState === 'loading') {
+        window.addEventListener('DOMContentLoaded', boot);
+      } else {
+        boot();
+      }
+    })();
+  </script>
+</body>
+</html>
