@@ -339,30 +339,36 @@
     </header>
 
     <!-- ======================================================================
-         UNIFIED 4-MODULE NAVIGATION BAR (Equal Grid - Zero Horizontal Scroll!)
+         UNIFIED 5-MODULE NAVIGATION BAR (Equal Grid - Zero Horizontal Scroll!)
          ====================================================================== -->
     <nav class="shrink-0 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-2 lg:pt-4 pb-1.5 lg:pb-2" aria-label="臨床評估模組切換">
-      <div id="mainTabBar" class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800">
-        <button type="button" data-tab="afib" class="main-tab-btn min-w-0 px-1.5 sm:px-3 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
-          <div class="text-[11px] sm:text-xs lg:text-sm font-bold truncate">心房顫動</div>
+      <div id="mainTabBar" class="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800">
+        <button type="button" data-tab="bleed_guide" class="main-tab-btn min-w-0 px-1 sm:px-2.5 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
+          <div class="text-[10.5px] sm:text-xs lg:text-sm font-bold truncate">出血風險</div>
+          <div class="hidden sm:block text-[10px] lg:text-[11px] opacity-75 truncate">手術出血風險建議表</div>
+          <div class="sm:hidden text-[9px] opacity-75 truncate">手術分級</div>
+        </button>
+
+        <button type="button" data-tab="afib" class="main-tab-btn min-w-0 px-1 sm:px-2.5 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
+          <div class="text-[10.5px] sm:text-xs lg:text-sm font-bold truncate">心房顫動</div>
           <div class="hidden sm:block text-[10px] lg:text-[11px] opacity-75 truncate">CHA₂DS₂ ＋ DOAC/HAS-BLED</div>
           <div class="sm:hidden text-[9px] opacity-75 truncate">AFib</div>
         </button>
 
-        <button type="button" data-tab="inpatient" class="main-tab-btn min-w-0 px-1.5 sm:px-3 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
-          <div class="text-[11px] sm:text-xs lg:text-sm font-bold truncate">住院內科</div>
+        <button type="button" data-tab="inpatient" class="main-tab-btn min-w-0 px-1 sm:px-2.5 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
+          <div class="text-[10.5px] sm:text-xs lg:text-sm font-bold truncate">住院內科</div>
           <div class="hidden sm:block text-[10px] lg:text-[11px] opacity-75 truncate">Padua ＋ IMPROVE</div>
-          <div class="sm:hidden text-[9px] opacity-75 truncate">Padua/IMP</div>
+          <div class="sm:hidden text-[9px] opacity-75 truncate">Padua</div>
         </button>
 
-        <button type="button" data-tab="caprini" class="main-tab-btn min-w-0 px-1.5 sm:px-3 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
-          <div class="text-[11px] sm:text-xs lg:text-sm font-bold truncate">外科手術</div>
+        <button type="button" data-tab="caprini" class="main-tab-btn min-w-0 px-1 sm:px-2.5 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
+          <div class="text-[10.5px] sm:text-xs lg:text-sm font-bold truncate">外科手術</div>
           <div class="hidden sm:block text-[10px] lg:text-[11px] opacity-75 truncate">Caprini VTE Model</div>
           <div class="sm:hidden text-[9px] opacity-75 truncate">Caprini</div>
         </button>
 
-        <button type="button" data-tab="wells" class="main-tab-btn min-w-0 px-1.5 sm:px-3 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
-          <div class="text-[11px] sm:text-xs lg:text-sm font-bold truncate">急性血栓</div>
+        <button type="button" data-tab="wells" class="main-tab-btn min-w-0 px-1 sm:px-2.5 py-1.5 lg:py-2.5 rounded-xl text-center transition-all">
+          <div class="text-[10.5px] sm:text-xs lg:text-sm font-bold truncate">急性血栓</div>
           <div class="hidden sm:block text-[10px] lg:text-[11px] opacity-75 truncate">Wells' DVT / PE</div>
           <div class="sm:hidden text-[9px] opacity-75 truncate">Wells'</div>
         </button>
@@ -391,8 +397,11 @@
         <div id="mobileBottomDock" class="shrink-0 pt-0.5" style="padding-bottom: max(4px, var(--safe-bottom));"></div>
       </div>
 
+      <!-- ==================== DESKTOP FULL-WIDTH PANEL (for 3-Col Bleeding Guide) ==================== -->
+      <section id="desktopFullPanel" class="hidden lg:hidden space-y-4 min-w-0"></section>
+
       <!-- ==================== DESKTOP COCKPIT (>= 1024px) ==================== -->
-      <div class="hidden lg:grid lg:grid-cols-12 gap-6 items-start">
+      <div id="desktopSplitGrid" class="hidden lg:grid lg:grid-cols-12 gap-6 items-start">
         <!-- Left Clinical Inputs (7 cols) -->
         <section id="desktopLeftPanel" class="lg:col-span-7 space-y-5 min-w-0"></section>
 
@@ -409,7 +418,7 @@
       <div class="max-w-7xl mx-auto px-8 py-3.5 flex items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
         <div class="flex items-center gap-2">
           <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span>依據 2023 DOAC Score (Circulation)、2024 ESC / 2023 ACC AFib、CHEST、Padua/IMPROVE 與 Wells' 實證指引建置</span>
+          <span>依據 2022 ESC 非心臟手術指引、2022 CHEST、2024 AHA/ACC、2023 DOAC Score、2024 ESC AFib、Padua/IMPROVE 與 Wells' 實證指引建置</span>
         </div>
         <button type="button" data-open-modal="info" class="font-semibold text-blue-600 dark:text-blue-400 hover:underline shrink-0">
           檢視完整文獻與臨床免責聲明 →
@@ -449,6 +458,77 @@
       /* ----------------------------------------------------------------------
          1. CLINICAL DATA DEFINITIONS
          ---------------------------------------------------------------------- */
+      // Perioperative Procedural Bleeding Risk Table
+      // Primary: 2022 ESC Non-Cardiac Surgery Guidelines (Table 9 — latest ESC NCS edition)
+      // Cross-checked: 2022 CHEST Perioperative Antithrombotic & 2024 AHA/ACC Perioperative Guidelines
+      const PROCEDURAL_BLEED_TIERS = [
+        {
+          id: 'low',
+          title: '低出血風險',
+          shortTitle: '低風險',
+          enTag: 'ESC Minor / CHEST Minimal (~0%)',
+          accent: 'emerald',
+          actionTitle: '多數不需停藥（波谷執行）',
+          doacStop: '可不停藥，或於給藥波谷 (Trough, 末劑後 12–24h) 執行',
+          doacResume: '止血穩定後下一劑照常服用（約術後 6–24h）',
+          vkaNote: 'Warfarin 通常續用（確認 INR 未超標）；Aspirin 續用',
+          items: [
+            { num: 1, text: '白內障或青光眼手術', short: '白內障 / 青光眼手術', keywords: '眼科 cataract glaucoma' },
+            { num: 2, text: '牙科手術（拔牙 3 顆內）', short: '牙科手術（拔牙 3 顆內）', sub: '拔牙 1–3 顆、牙周/植牙/根管/洗牙', emphasis: 'full', keywords: '牙醫 拔牙 植牙 洗牙 根管 dental' },
+            { num: 3, text: '內視鏡檢查（無切片或切除）', short: '內視鏡（無切片/切除）', keywords: '胃鏡 大腸鏡 endoscopy' },
+            { num: 4, text: '表皮手術', short: '表皮手術（膿瘍/小切除）', sub: '如膿瘍切開、小型皮膚切除/切片', keywords: '皮膚 膿瘍 切片 superficial skin' }
+          ]
+        },
+        {
+          id: 'mod',
+          title: '中出血風險',
+          shortTitle: '中風險',
+          enTag: 'ESC Low / CHEST Low–Mod (0–2%)',
+          accent: 'amber',
+          actionTitle: 'DOAC 術前停 1 天・術後 24h 復藥',
+          doacStop: '術前停 1 天 (24h)；Dabigatran 且 CrCl 30–50 停 2 天',
+          doacResume: '止血穩定約術後 24 小時復藥',
+          vkaNote: 'Warfarin 術前停 5 天；2024 AHA/ACC 多數不建議常規橋接',
+          items: [
+            { num: 1, text: '腹部手術：膽囊切除術、疝氣修補術、結腸切除術', short: '腹部：膽囊/疝氣/結腸切除', keywords: '腹部 膽囊 疝氣 結腸 cholecystectomy hernia' },
+            { num: 2, text: '乳房手術', short: '乳房手術', keywords: '乳房 breast' },
+            { num: 3, text: '複雜牙科手術（拔牙 3 顆以上）', short: '複雜牙科（拔牙 >3 顆）', keywords: '牙醫 多顆拔牙 complex dental' },
+            { num: 4, text: '內視鏡、胃鏡、大腸鏡檢查且', emphasisPart: '有切片', short: '內視鏡/胃/大腸鏡', shortEmph: '有切片', keywords: '內視鏡 胃鏡 大腸鏡 切片 biopsy endoscopy' },
+            { num: 5, text: '大口徑針頭手術（如骨髓或淋巴結切片）', short: '大口徑針頭（骨髓/淋巴切片）', keywords: '骨髓 淋巴結 切片 needle biopsy' },
+            { num: 6, text: '非白內障眼科手術', short: '非白內障眼科手術', keywords: '眼科 視網膜 non-cataract ophthalmic' },
+            { num: 7, text: '小型骨科手術（足部、手部、關節鏡檢查）', short: '小型骨科（足/手/關節鏡）', keywords: '骨科 足部 手部 關節鏡 arthroscopy' }
+          ]
+        },
+        {
+          id: 'high',
+          title: '高出血風險',
+          shortTitle: '高風險',
+          enTag: 'ESC & CHEST High (≥2% / 關鍵器官)',
+          accent: 'rose',
+          actionTitle: 'DOAC 術前停 2 天・術後 48–72h 復藥',
+          doacStop: '術前停 2 天 (48h)；Dabigatran 且 CrCl 30–50 停 4 天',
+          doacResume: '延至術後 48–72 小時確認止血穩定再復藥',
+          vkaNote: '顱內/脊髓手術 Aspirin 至少停 7 天；Warfarin 僅極高血栓風險考量橋接',
+          items: [
+            { num: 1, text: '腹部手術：肝臟切片', short: '腹部：肝臟切片', keywords: '肝臟 切片 liver biopsy' },
+            { num: 2, text: '體外震波碎石術', short: '體外震波碎石術', keywords: '碎石 結石 ESWL lithotripsy' },
+            { num: 3, text: '大範圍癌症手術（如胰臟癌、肝臟切除）', short: '大範圍癌症手術', keywords: '癌症 胰臟癌 腫瘤 cancer pancreas' },
+            { num: 4, text: '脊椎或硬脊膜外麻醉', short: '脊椎/硬脊膜外麻醉', emphasis: 'full', keywords: '脊椎 半身麻醉 硬脊膜外 neuraxial spinal epidural' },
+            { num: 5, text: '顱內或脊髓手術', short: '顱內 / 脊髓手術', emphasis: 'full', keywords: '腦部 顱內 神經外科 脊髓 intracranial spinal' },
+            { num: 6, text: '大型骨科手術', short: '大型骨科手術', keywords: '骨科 major orthopedic' },
+            { num: 7, text: '膝關節置換', short: '膝關節置換', isAdded: true, keywords: '膝關節 人工關節 骨科 TKA knee replacement arthroplasty' },
+            { num: 8, text: '髖關節置換', short: '髖關節置換', isAdded: true, keywords: '髖關節 人工關節 骨科 THA hip replacement arthroplasty' },
+            { num: 9, text: '血管器官切片（如腎臟、攝護腺）', short: '腎/攝護腺器官切片', keywords: '腎臟 攝護腺 切片 kidney prostate biopsy' },
+            { num: 10, text: '重建整形外科手術', short: '重建整形外科手術', keywords: '整形外科 重建 plastic reconstructive' },
+            { num: 11, text: '結腸息肉切除術', short: '結腸息肉切除術', emphasis: 'full', keywords: '大腸鏡 息肉 切除 polypectomy colon' },
+            { num: 12, text: '腰椎穿刺', short: '腰椎穿刺', keywords: '腰椎穿刺 lumbar puncture LP' },
+            { num: 13, text: '胸腔手術、肺切除手術', short: '胸腔 / 肺切除手術', keywords: '胸腔 肺臟 thoracic lung' },
+            { num: 14, text: '泌尿科手術（如攝護腺切除、膀胱腫瘤切除）', short: '泌尿科(攝護腺/膀胱)', keywords: '泌尿科 攝護腺 TURP 膀胱 urologic prostatectomy' },
+            { num: 15, text: '血管手術（如腹主動脈瘤修復 AAA / EVAR）', short: '血管手術 (AAA)', keywords: '血管 腹主動脈瘤 vascular AAA EVAR' }
+          ]
+        }
+      ];
+
       const CHA2DS2_RISK = {
         0: '0%', 1: '1.3%', 2: '2.2%', 3: '3.2%', 4: '4.0%',
         5: '6.7%', 6: '9.8%', 7: '9.6%', 8: '6.7%', 9: '15.2%'
@@ -617,17 +697,19 @@
          2. APPLICATION STATE
          ---------------------------------------------------------------------- */
       const state = {
-        activeTab: 'afib',        // 'afib' | 'inpatient' | 'caprini' | 'wells'
+        activeTab: 'bleed_guide', // 'bleed_guide' (default) | 'afib' | 'inpatient' | 'caprini' | 'wells'
         mobileSubTab: {           // Consistent per-module single-page sub-view on mobile
+          bleed_guide: 'high',    // 'low' | 'mod' | 'high'
           afib: 'thromb',         // 'thromb' | 'bleed' | 'result'
           inpatient: 'thromb',    // 'thromb' | 'bleed' | 'result'
           caprini: 'input',       // 'input' | 'result'
           wells: 'dvt'            // 'dvt' | 'pe' | 'result'
         },
+        bleedGuideSearch: '',
         emrLang: 'zh',            // 'zh' | 'en'
         smartSync: true,
         syncedBadges: {},
-        activeModal: null,        // null | 'crcl' | 'history' | 'perc' | 'info'
+        activeModal: null,        // null | 'crcl' | 'history' | 'perc' | 'periop' | 'info'
 
         afib: {
           bleedTool: 'doac',      // 'doac' | 'hasbled'
@@ -1259,11 +1341,173 @@
       }
 
       /* ----------------------------------------------------------------------
+         6A. RENDER DESKTOP FULL-WIDTH PROCEDURAL BLEEDING RISK TABLE
+         ---------------------------------------------------------------------- */
+      function formatBleedItemText(item, isMobile = false) {
+        const base = isMobile ? item.short : item.text;
+        const emphPart = isMobile ? item.shortEmph : item.emphasisPart;
+        let html = '';
+        if (item.emphasis === 'full') {
+          html = `<span class="text-rose-600 dark:text-rose-400 font-bold">${base}</span>`;
+        } else if (emphPart) {
+          html = `${base}<span class="text-rose-600 dark:text-rose-400 font-bold">${emphPart}</span>`;
+        } else {
+          html = base;
+        }
+        if (item.isAdded) {
+          html = `<span class="font-bold text-rose-700 dark:text-rose-300">${html}</span> <span class="inline-flex items-center px-1 py-0.2 rounded text-[8.5px] font-bold bg-rose-600 text-white align-middle">${isMobile ? '新增' : '骨科重點'}</span>`;
+        }
+        return html;
+      }
+
+      function renderDesktopBleedGuide() {
+        const container = document.getElementById('desktopFullPanel');
+        if (!container) return;
+        if (!document.getElementById('desktopBleedSearch')) {
+          container.innerHTML = `
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 space-y-4">
+              <!-- Header + Instant Search -->
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-1.5 h-7 rounded-full bg-gradient-to-b from-emerald-500 via-amber-500 to-rose-600 shrink-0"></span>
+                  <div class="min-w-0">
+                    <h2 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                      <span>非心臟手術與處置之出血風險建議表</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                        Ref: 2022 ESC (Table 9) · 2022 CHEST · 2024 AHA/ACC
+                      </span>
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      依最新國際圍術期指引整合分層，高風險區已補充膝關節置換與髖關節置換；支援關鍵字快速定位手術項目
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <div class="relative w-72">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <input id="desktopBleedSearch" type="text" value="${state.bleedGuideSearch.replace(/"/g, '&quot;')}"
+                      placeholder="快速搜尋手術（拔牙、膝關節、息肉、切片...）"
+                      class="w-full pl-9 pr-8 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-blue-500" />
+                    <button type="button" id="btnDesktopClearBleedSearch" aria-label="清除搜尋"
+                      class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                      <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                    </button>
+                  </div>
+                  <button type="button" data-open-modal="periop"
+                    class="px-3 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors shrink-0 cursor-pointer">
+                    圍術期停復藥總表
+                  </button>
+                  <button type="button" data-action="copy-emr"
+                    class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-700/60 transition-colors shrink-0 cursor-pointer">
+                    複製建議摘要
+                  </button>
+                </div>
+              </div>
+
+              <!-- 3-Column Table Slot -->
+              <div id="desktopBleedTableSlot"></div>
+            </div>
+          `;
+        }
+        renderDesktopBleedGuideInner();
+      }
+
+      function renderDesktopBleedGuideInner() {
+        const slot = document.getElementById('desktopBleedTableSlot');
+        const clearBtn = document.getElementById('btnDesktopClearBleedSearch');
+        if (!slot) return;
+        const q = state.bleedGuideSearch.trim().toLowerCase();
+        if (clearBtn) clearBtn.classList.toggle('hidden', !state.bleedGuideSearch);
+
+        const themeMap = {
+          emerald: {
+            wrap: 'border-emerald-300/90 dark:border-emerald-800/80',
+            head: 'bg-white dark:bg-slate-900 border-b border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-400',
+            body: 'bg-emerald-50/75 dark:bg-emerald-950/25',
+            badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+            foot: 'bg-emerald-100/70 dark:bg-emerald-950/50 border-t border-emerald-200/90 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-200'
+          },
+          amber: {
+            wrap: 'border-amber-300/90 dark:border-amber-800/80',
+            head: 'bg-white dark:bg-slate-900 border-b border-amber-200 dark:border-amber-800/80 text-amber-700 dark:text-amber-400',
+            body: 'bg-amber-50/75 dark:bg-amber-950/25',
+            badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
+            foot: 'bg-amber-100/70 dark:bg-amber-950/50 border-t border-amber-200/90 dark:border-amber-800/70 text-amber-950 dark:text-amber-200'
+          },
+          rose: {
+            wrap: 'border-rose-300/90 dark:border-rose-800/80',
+            head: 'bg-white dark:bg-slate-900 border-b border-rose-200 dark:border-rose-800/80 text-rose-700 dark:text-rose-400',
+            body: 'bg-rose-50/75 dark:bg-rose-950/25',
+            badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
+            foot: 'bg-rose-100/70 dark:bg-rose-950/50 border-t border-rose-200/90 dark:border-rose-800/70 text-rose-950 dark:text-rose-200'
+          }
+        };
+
+        slot.innerHTML = `
+          <div class="grid grid-cols-3 gap-4 items-stretch">
+            ${PROCEDURAL_BLEED_TIERS.map(tier => {
+              const th = themeMap[tier.accent];
+              const matchedItems = tier.items.filter(item => {
+                if (!q) return true;
+                return (`${item.text} ${item.emphasisPart || ''} ${item.sub || ''} ${item.keywords || ''}`).toLowerCase().includes(q);
+              });
+              return `
+                <div class="rounded-2xl border ${th.wrap} flex flex-col overflow-hidden">
+                  <!-- Column Header -->
+                  <div class="px-4 py-3 text-center ${th.head}">
+                    <div class="flex items-center justify-center gap-2">
+                      <h3 class="text-base font-extrabold tracking-tight">${tier.title}</h3>
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${th.badge}">${matchedItems.length} 項</span>
+                    </div>
+                    <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">${tier.enTag}</div>
+                  </div>
+
+                  <!-- Column Body (Matches reference image color coding) -->
+                  <div class="flex-1 p-4 ${th.body}">
+                    ${matchedItems.length > 0 ? `
+                      <ol class="space-y-2 text-[13.5px] leading-snug text-slate-800 dark:text-slate-100">
+                        ${matchedItems.map(item => `
+                          <li class="flex items-start gap-2 ${q ? 'p-1.5 -mx-1.5 rounded-lg bg-white/80 dark:bg-slate-900/70 ring-1 ring-blue-400/50' : ''}">
+                            <span class="font-bold tabular-nums text-slate-500 dark:text-slate-400 min-w-[1.4rem] text-right shrink-0">${item.num}.</span>
+                            <div class="min-w-0">
+                              <div class="font-semibold">${formatBleedItemText(item, false)}</div>
+                              ${item.sub ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${item.sub}</div>` : ''}
+                            </div>
+                          </li>
+                        `).join('')}
+                      </ol>
+                    ` : `
+                      <div class="h-full min-h-[120px] flex items-center justify-center text-xs text-slate-400">
+                        此風險分級無符合「${state.bleedGuideSearch}」之項目
+                      </div>
+                    `}
+                  </div>
+
+                  <!-- Column Footer: Perioperative Antithrombotic Quick Guide -->
+                  <div class="px-4 py-3 ${th.foot} space-y-1 text-[11.5px]">
+                    <div class="font-extrabold flex items-center gap-1.5">
+                      <span>📌</span><span>${tier.actionTitle}</span>
+                    </div>
+                    <div class="opacity-90 leading-snug"><strong>DOAC：</strong>${tier.doacStop}；${tier.doacResume}</div>
+                    <div class="opacity-85 leading-snug"><strong>其他：</strong>${tier.vkaNote}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      /* ----------------------------------------------------------------------
          6. RENDER DESKTOP LEFT PANEL (Consistent 2-Col Modular Cards)
          ---------------------------------------------------------------------- */
       function renderDesktopLeftPanel() {
         const container = document.getElementById('desktopLeftPanel');
         if (!container) return;
+        if (state.activeTab === 'bleed_guide') return;
 
         if (state.activeTab === 'afib') {
           const r = calcAfib();
@@ -1866,7 +2110,64 @@
         const sub = state.mobileSubTab[tab];
 
         // 1. Live Score Strip (Compact, clickable to jump to any sub-view)
-        if (tab === 'afib') {
+        if (tab === 'bleed_guide') {
+          // IME-safe search bar inside mobileLiveStrip (do not recreate if already present)
+          if (!document.getElementById('mobileBleedSearch')) {
+            liveStrip.innerHTML = `
+              <div class="relative">
+                <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input id="mobileBleedSearch" type="text" value="${state.bleedGuideSearch.replace(/"/g, '&quot;')}"
+                  placeholder="搜尋手術出血風險（如：拔牙、膝關節、息肉、切片...）"
+                  class="w-full pl-8 pr-8 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-blue-500" />
+                <button type="button" id="btnMobileClearBleedSearch" aria-label="清除搜尋"
+                  class="${state.bleedGuideSearch ? '' : 'hidden'} absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
+            `;
+          } else {
+            const clr = document.getElementById('btnMobileClearBleedSearch');
+            if (clr) clr.classList.toggle('hidden', !state.bleedGuideSearch);
+          }
+
+          subNav.innerHTML = `
+            <div class="seg-track bg-slate-200/75 dark:bg-slate-900 border-slate-200/90 dark:border-slate-800" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+              ${PROCEDURAL_BLEED_TIERS.map(t => {
+                const active = t.id === sub;
+                const actCls = t.accent === 'emerald'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : (t.accent === 'amber' ? 'bg-amber-600 text-white shadow-xs' : 'bg-rose-600 text-white shadow-xs');
+                return `
+                  <button type="button" data-mobile-sub="${t.id}"
+                    class="seg-btn py-1.5 px-1 text-[11px] font-bold truncate ${active ? actCls : 'text-slate-600 dark:text-slate-400'}">
+                    ${t.title} (${t.items.length})
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `;
+
+          renderMobileBleedStageInner();
+
+          dock.innerHTML = `
+            <div class="flex items-center gap-2">
+              <button type="button" data-action="copy-emr"
+                class="shrink-0 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2" />
+                </svg>
+                <span>複製建議</span>
+              </button>
+              <button type="button" data-open-modal="periop"
+                class="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap">
+                圍術期停復藥總表 →
+              </button>
+            </div>
+          `;
+          return;
+        } else if (tab === 'afib') {
           const r = calcAfib();
           const isDoac = state.afib.bleedTool === 'doac';
           liveStrip.innerHTML = `
@@ -2186,6 +2487,115 @@
         }
       }
 
+      function renderMobileBleedStageInner() {
+        const stage = document.getElementById('mobileStage');
+        if (!stage) return;
+        const q = state.bleedGuideSearch.trim().toLowerCase();
+        const sub = state.mobileSubTab.bleed_guide || 'high';
+
+        const clr = document.getElementById('btnMobileClearBleedSearch');
+        if (clr) clr.classList.toggle('hidden', !state.bleedGuideSearch);
+
+        if (q) {
+          const hits = [];
+          PROCEDURAL_BLEED_TIERS.forEach(tier => {
+            tier.items.forEach(item => {
+              if ((`${item.text} ${item.emphasisPart || ''} ${item.sub || ''} ${item.keywords || ''}`).toLowerCase().includes(q)) {
+                hits.push({ tier, item });
+              }
+            });
+          });
+          stage.innerHTML = `
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300 px-0.5">
+                <span>跨分級搜尋結果</span>
+                <span class="tabular-nums text-blue-600 dark:text-blue-400">共 ${hits.length} 項</span>
+              </div>
+              ${hits.length > 0 ? `
+                <div class="space-y-1.5">
+                  ${hits.slice(0, 9).map(({ tier, item }) => {
+                    const bCls = tier.accent === 'emerald'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                      : (tier.accent === 'amber'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                        : 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300 border-rose-200 dark:border-rose-800');
+                    return `
+                      <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">${formatBleedItemText(item, false)}</div>
+                          <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${tier.actionTitle}</div>
+                        </div>
+                        <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border ${bCls}">${tier.shortTitle}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `
+                <div class="py-8 text-center text-xs text-slate-400">查無符合「${state.bleedGuideSearch}」的手術或處置項目</div>
+              `}
+            </div>
+          `;
+          return;
+        }
+
+        const tier = PROCEDURAL_BLEED_TIERS.find(t => t.id === sub) || PROCEDURAL_BLEED_TIERS[2];
+        const styles = {
+          emerald: {
+            panel: 'bg-emerald-50/80 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/70',
+            title: 'text-emerald-800 dark:text-emerald-300',
+            chip: 'bg-white/90 dark:bg-slate-900/80 border-emerald-200/80 dark:border-emerald-800/70',
+            foot: 'bg-emerald-100/80 dark:bg-emerald-950/55 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-200'
+          },
+          amber: {
+            panel: 'bg-amber-50/80 dark:bg-amber-950/25 border-amber-200 dark:border-amber-800/70',
+            title: 'text-amber-800 dark:text-amber-300',
+            chip: 'bg-white/90 dark:bg-slate-900/80 border-amber-200/80 dark:border-amber-800/70',
+            foot: 'bg-amber-100/80 dark:bg-amber-950/55 border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-200'
+          },
+          rose: {
+            panel: 'bg-rose-50/80 dark:bg-rose-950/25 border-rose-200 dark:border-rose-800/70',
+            title: 'text-rose-800 dark:text-rose-300',
+            chip: 'bg-white/90 dark:bg-slate-900/80 border-rose-200/80 dark:border-rose-800/70',
+            foot: 'bg-rose-100/80 dark:bg-rose-950/55 border-rose-200 dark:border-rose-800/70 text-rose-950 dark:text-rose-200'
+          }
+        }[tier.accent];
+
+        const isTwoCol = tier.items.length >= 10;
+
+        stage.innerHTML = `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 px-0.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs font-extrabold ${styles.title}">${tier.title}</span>
+                <span class="text-[10px] text-slate-400 dark:text-slate-500 truncate">${tier.enTag}</span>
+              </div>
+              <span class="text-[9.5px] font-semibold text-slate-400 shrink-0">Ref: 2022 ESC</span>
+            </div>
+
+            <div class="p-1.5 rounded-xl border ${styles.panel}">
+              <div class="${isTwoCol ? 'grid grid-cols-2 gap-1' : 'space-y-1'}">
+                ${tier.items.map(item => `
+                  <div class="px-2 ${isTwoCol ? 'py-1' : 'py-1.5'} rounded-lg border ${styles.chip} flex items-start gap-1 min-w-0">
+                    <span class="text-[10.5px] font-bold tabular-nums text-slate-400 shrink-0">${item.num}.</span>
+                    <div class="min-w-0">
+                      <div class="${isTwoCol ? 'text-[10.5px]' : 'text-[11.5px]'} font-semibold text-slate-800 dark:text-slate-100 leading-tight truncate">
+                        ${formatBleedItemText(item, isTwoCol)}
+                      </div>
+                      ${!isTwoCol && item.sub ? `<div class="text-[9.5px] text-slate-500 dark:text-slate-400 truncate">${item.sub}</div>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="px-2.5 py-1.5 rounded-xl border ${styles.foot} text-[10.5px] leading-snug">
+              <div class="font-extrabold">📌 ${tier.actionTitle}</div>
+              <div class="opacity-90 truncate">${tier.doacStop}</div>
+            </div>
+          </div>
+        `;
+      }
+
       function renderMobileSubTabs(tabs, activeId) {
         return `
           <div class="seg-track bg-slate-200/75 dark:bg-slate-900 border-slate-200/90 dark:border-slate-800"
@@ -2351,12 +2761,44 @@
               `}
             </div>
           `;
+        } else if (state.activeModal === 'periop') {
+          titleEl.textContent = '圍術期抗凝血與抗血小板停復藥總表';
+          bodyEl.innerHTML = `
+            <div class="text-xs text-slate-500 dark:text-slate-400">
+              整合 <strong>2022 ESC 非心臟手術指引</strong>、<strong>2022 CHEST 圍術期抗血栓指引</strong> 與 <strong>2024 AHA/ACC 圍術期指引</strong>：
+            </div>
+            <div class="space-y-2.5">
+              ${PROCEDURAL_BLEED_TIERS.map(t => {
+                const cls = t.accent === 'emerald'
+                  ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70'
+                  : (t.accent === 'amber'
+                    ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/70'
+                    : 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/70');
+                const titleCls = t.accent === 'emerald' ? 'text-emerald-800 dark:text-emerald-300' : (t.accent === 'amber' ? 'text-amber-800 dark:text-amber-300' : 'text-rose-800 dark:text-rose-300');
+                return `
+                  <div class="p-3 rounded-xl border ${cls} space-y-1 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-extrabold ${titleCls}">${t.title} (${t.enTag})</span>
+                      <span class="text-[10px] font-bold text-slate-600 dark:text-slate-300">${t.actionTitle}</span>
+                    </div>
+                    <div class="text-slate-700 dark:text-slate-200"><strong>• DOAC 術前停藥：</strong>${t.doacStop}</div>
+                    <div class="text-slate-700 dark:text-slate-200"><strong>• DOAC 術後復藥：</strong>${t.doacResume}</div>
+                    <div class="text-slate-600 dark:text-slate-300"><strong>• Warfarin / 抗血小板：</strong>${t.vkaNote}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              <strong>⚠️ 2024 AHA/ACC 橋接提醒 (Class III: Harm)：</strong>多數口服抗凝血病人術前<strong>不建議常規使用肝素 (LMWH/UFH) 橋接</strong>；僅於機械二尖瓣、近 3 個月左心室血栓、近期中風/TIA 等極高血栓風險族群考量橋接。
+            </div>
+          `;
         } else if (state.activeModal === 'info') {
           titleEl.textContent = '實證文獻來源與臨床免責聲明';
           bodyEl.innerHTML = `
             <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3.5 space-y-2">
               <div class="text-xs font-bold text-slate-800 dark:text-slate-100">實證文獻來源 (Evidence-Based References)</div>
               <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc list-inside leading-relaxed">
+                <li><strong>手術出血風險分級 (2022 ESC / CHEST / 2024 AHA-ACC):</strong> Halvorsen S et al. <em>2022 ESC Guidelines on Non-Cardiac Surgery</em> (Table 9, EHJ 2022); Douketis JD et al. <em>2022 CHEST Perioperative Guidelines</em>; <em>2024 AHA/ACC Perioperative Guideline</em>.</li>
                 <li><strong>DOAC Score (2023):</strong> Aggarwal R, Ruff CT, et al. <em>Circulation</em>. 2023;148(19):1425-1437.</li>
                 <li><strong>CHA₂DS₂-VASc / CHA₂DS₂-VA:</strong> Lip GY et al. <em>Chest</em> 2010; Friberg L et al. <em>EHJ</em> 2012; 2023 ACC/AHA &amp; 2024 ESC AFib Guidelines.</li>
                 <li><strong>HAS-BLED:</strong> Pisters R et al. <em>Chest</em> 2010;138(5):1093-1100.</li>
@@ -2429,7 +2871,14 @@
         const dateStr = new Date().toLocaleDateString('zh-TW');
         const isEn = state.emrLang === 'en';
 
-        if (state.activeTab === 'afib') {
+        if (state.activeTab === 'bleed_guide') {
+          const lines = [`[非心臟手術出血風險與圍術期停復藥參考 | ${dateStr}]`];
+          PROCEDURAL_BLEED_TIERS.forEach(t => {
+            lines.push(`- ${t.title} (${t.enTag}): ${t.actionTitle}。DOAC: ${t.doacStop}；${t.doacResume}。`);
+          });
+          lines.push('Ref: 2022 ESC Non-Cardiac Surgery (Table 9) / 2022 CHEST / 2024 AHA-ACC.');
+          return lines.join('\n');
+        } else if (state.activeTab === 'afib') {
           const r = calcAfib();
           if (isEn) {
             return [
@@ -2622,7 +3071,7 @@
       function updateMainTabsUI() {
         document.querySelectorAll('.main-tab-btn').forEach(btn => {
           const active = btn.dataset.tab === state.activeTab;
-          btn.className = `main-tab-btn min-w-0 px-1.5 sm:px-3 py-1.5 lg:py-2.5 rounded-xl text-center transition-all cursor-pointer ${
+          btn.className = `main-tab-btn min-w-0 px-1 sm:px-2.5 py-1.5 lg:py-2.5 rounded-xl text-center transition-all cursor-pointer ${
             active
               ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -2632,9 +3081,27 @@
 
       function renderAll() {
         updateMainTabsUI();
-        renderDesktopLeftPanel();
-        const desktopDash = document.getElementById('desktopDashboard');
-        if (desktopDash) desktopDash.innerHTML = renderDashboardHTML(false);
+        const fullPanel = document.getElementById('desktopFullPanel');
+        const splitGrid = document.getElementById('desktopSplitGrid');
+        const isFullDesktop = state.activeTab === 'bleed_guide';
+
+        if (fullPanel && splitGrid) {
+          if (isFullDesktop) {
+            fullPanel.classList.remove('lg:hidden');
+            fullPanel.classList.add('lg:block');
+            splitGrid.classList.remove('lg:grid');
+            splitGrid.classList.add('lg:hidden');
+            renderDesktopBleedGuide();
+          } else {
+            fullPanel.classList.remove('lg:block');
+            fullPanel.classList.add('lg:hidden');
+            splitGrid.classList.remove('lg:hidden');
+            splitGrid.classList.add('lg:grid');
+            renderDesktopLeftPanel();
+            const desktopDash = document.getElementById('desktopDashboard');
+            if (desktopDash) desktopDash.innerHTML = renderDashboardHTML(false);
+          }
+        }
         renderMobileOnePage();
       }
 
@@ -2775,6 +3242,28 @@
           return;
         }
 
+        if (e.target.closest('#btnDesktopClearBleedSearch')) {
+          state.bleedGuideSearch = '';
+          const inp = document.getElementById('desktopBleedSearch');
+          if (inp) { inp.value = ''; inp.focus(); }
+          const mobInp = document.getElementById('mobileBleedSearch');
+          if (mobInp) mobInp.value = '';
+          renderDesktopBleedGuideInner();
+          renderMobileBleedStageInner();
+          return;
+        }
+
+        if (e.target.closest('#btnMobileClearBleedSearch')) {
+          state.bleedGuideSearch = '';
+          const mobInp = document.getElementById('mobileBleedSearch');
+          if (mobInp) { mobInp.value = ''; mobInp.focus(); }
+          const deskInp = document.getElementById('desktopBleedSearch');
+          if (deskInp) deskInp.value = '';
+          renderDesktopBleedGuideInner();
+          renderMobileBleedStageInner();
+          return;
+        }
+
         // EMR Language Toggle
         const langBtn = e.target.closest('[data-emr-lang]');
         if (langBtn) {
@@ -2874,6 +3363,16 @@
         if (e.target.id === 'desktopCapriniSearch') {
           state.caprini.searchQuery = e.target.value;
           renderDesktopCapriniInner();
+        } else if (e.target.id === 'desktopBleedSearch') {
+          state.bleedGuideSearch = e.target.value;
+          const mobInp = document.getElementById('mobileBleedSearch');
+          if (mobInp) mobInp.value = e.target.value;
+          renderDesktopBleedGuideInner();
+        } else if (e.target.id === 'mobileBleedSearch') {
+          state.bleedGuideSearch = e.target.value;
+          const deskInp = document.getElementById('desktopBleedSearch');
+          if (deskInp) deskInp.value = e.target.value;
+          renderMobileBleedStageInner();
         } else if (e.target.dataset.crclInput) {
           state.crclTool[e.target.dataset.crclInput] = e.target.value;
           updateCrClResultSlot();
@@ -2900,7 +3399,14 @@
 
       // Reset Module
       document.getElementById('btnResetModule').addEventListener('click', () => {
-        if (state.activeTab === 'afib') {
+        if (state.activeTab === 'bleed_guide') {
+          state.bleedGuideSearch = '';
+          state.mobileSubTab.bleed_guide = 'high';
+          const dInp = document.getElementById('desktopBleedSearch');
+          if (dInp) dInp.value = '';
+          const mInp = document.getElementById('mobileBleedSearch');
+          if (mInp) mInp.value = '';
+        } else if (state.activeTab === 'afib') {
           state.afib = {
             bleedTool: state.afib.bleedTool, sex: 'M', age: 'lt65', chads: {},
             doacAge: 'lt65', doacAgeHint: '', doacCrCl: 'gt60', doacAntiplt: 'none', doac: {}, hasbled: {}
