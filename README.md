@@ -5,6 +5,7 @@
 🔗 **線上使用網址**：https://ad123654741-design.github.io/thrombosis-bleeding-calculator/
 
 ## 核心評估模組
+- **出血風險（預設首頁）**：非心臟手術與處置之低 / 中 / 高出血風險建議表（整合 2022 ESC Table 9、2022 CHEST 與 2024 AHA/ACC 最新指引，高風險區補充膝關節置換與髖關節置換，附即時搜尋與圍術期停復藥總表）
 - **心房顫動 (AFib)**：`CHA₂DS₂-VASc`（同步顯示 2024 ESC `CHA₂DS₂-VA`）＋ `DOAC Score (2023 Circulation)` / `HAS-BLED` 三方智慧連動
 - **住院內科 (Medical)**：`Padua Prediction Score` × `IMPROVE Bleeding Score` 2×2 臨床預防決策矩陣
 - **外科手術 (Surgical)**：`Caprini VTE Risk Assessment Model` 分級勾選與即時中文搜尋
